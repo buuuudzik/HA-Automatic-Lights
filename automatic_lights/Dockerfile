@@ -5,6 +5,7 @@ RUN npm ci --no-audit --no-fund
 COPY core ./core
 COPY cards ./cards
 COPY web/duration-picker.js ./web/duration-picker.js
+COPY web/translations.js web/diagnostic-text.js ./web/
 RUN npm run build
 
 FROM node:24-alpine
