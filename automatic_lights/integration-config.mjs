@@ -3,7 +3,7 @@ import {lstat, open, readFile, rename, rm} from 'node:fs/promises'
 import {isMap, parseDocument} from 'yaml'
 
 const integration = 'automatic_lights'
-export const integrationEntry = '# Udostępnia stan stref Automatic Lights kartom dashboardu przez WebSocket.\nautomatic_lights:'
+export const integrationEntry = '# Exposes Automatic Lights zone status to Home Assistant dashboard cards over WebSocket.\nautomatic_lights:'
 
 function configurationDocument(source) {
   const document = parseDocument(source,{version:'1.1'})
