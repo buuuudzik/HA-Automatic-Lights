@@ -3,6 +3,7 @@ import {AutomaticLights, generateIndexedConfig, publicationFingerprint,
 import {readConfiguration, restoreConfig, saveConfiguration} from './configuration.mjs'
 import {durationPresets} from './web/duration-presets.js'
 import {createPresenceSimulation} from './presence-simulation.mjs'
+import {createVirtualZonePublisher, isVirtualZoneEntity} from './virtual-zones.mjs'
 
 const zoneLogLimit = 50
 const pausedEntity = 'automatic_lights.internal_pause'
@@ -35,6 +36,16 @@ export async function createRuntime(path, ha, {tickMs = 1000, now = Date.now} = 
     now, configuration:() => data.config, currentState:id => states[id]?.state,
   })
 
+  const virtualZones = createVirtualZonePublisher(ha,{
+    current:id => states[id], remember:updateState, changed:publish,
+  })
+
+  function syncVirtualZones(evaluated) {
+    if (connected) virtualZones.reconcile({
+      definitions:data.config.virtualZones ?? [],summary,states,signal:session.signal,evaluated,
+    })
+  }
+
   function zoneControls(zone) {
     const disabled = zone.entitiesConfig.find(item => item.name === 'disabled')
     const duration = zone.entitiesConfig.find(item => item.name === 'duration')
@@ -60,6 +71,7 @@ export async function createRuntime(path, ha, {tickMs = 1000, now = Date.now} = 
   function status() {
     return {connected, enabled:data.enabled, revision:data.revision, connectionError,
       lastActionError, summary, logVersion, simulation:simulation.status(connected),
+      virtualZones:virtualZones.status(data.config.virtualZones ?? []),
       globalControl:zoneControls(data.config),
       zoneControls:Object.fromEntries(data.config.zones.map(zone => [zone.id,zoneControls(zone)]))}
   }
@@ -67,7 +79,7 @@ export async function createRuntime(path, ha, {tickMs = 1000, now = Date.now} = 
   function publish(force = false) {
     const current = status()
     const next = JSON.stringify([connected, data.enabled, data.revision, connectionError, lastActionError, logVersion,
-      publicationFingerprint(summary), current.zoneControls, current.globalControl, current.simulation])
+      publicationFingerprint(summary), current.zoneControls, current.globalControl, current.simulation, current.virtualZones])
     if (!force && next === fingerprint) return
     fingerprint = next
     for (const listener of listeners) listener(current)
@@ -188,7 +200,7 @@ export async function createRuntime(path, ha, {tickMs = 1000, now = Date.now} = 
     sendCommands()
   }
 
-  function evaluate(operation) {
+  function evaluate(operation, sourceEntity) {
     if (!connected) return
     try {
       useEntityStates(states)
@@ -201,6 +213,9 @@ export async function createRuntime(path, ha, {tickMs = 1000, now = Date.now} = 
         store.set(SUMMARY_KEY,summary)
         logDecisions()
       }
+      const evaluated = summary !== lastSummary && sourceEntity && !isVirtualZoneEntity(sourceEntity)
+        ? summary?.zones.filter(zone => zone.evaluatedThisEvent).map(zone => zone.id) : undefined
+      syncVirtualZones(evaluated)
       if (actions.length && data.enabled) {
         commands.push(...actions.map(command => command.payload))
         void sendCommands()
@@ -257,7 +272,7 @@ export async function createRuntime(path, ha, {tickMs = 1000, now = Date.now} = 
     }
     if (!indexed.entitiesIndexed.ids.has(id)) return
     evaluate(() => engine.onStateChangedEvent({topic:STATE_CHANGED_EVENT,
-      payload:{entity_id:id, event_type:'state_changed', event}, original_msg:message}))
+      payload:{entity_id:id, event_type:'state_changed', event}, original_msg:message}),id)
   }
 
   prepare()
@@ -340,7 +355,7 @@ export async function createRuntime(path, ha, {tickMs = 1000, now = Date.now} = 
       stopTimer = setInterval(() => {
         syncSimulation()
         if (connected && data.config.zones.length) evaluate(() => engine.onScheduleEvent())
-        else publish()
+        else {syncVirtualZones();publish()}
       }, tickMs)
       stopTimer.unref()
     },
@@ -479,6 +494,7 @@ export async function createRuntime(path, ha, {tickMs = 1000, now = Date.now} = 
       clearInterval(stopTimer)
       await writes
       await simulation.flush()
+      await virtualZones.flush()
     },
   }
   return api

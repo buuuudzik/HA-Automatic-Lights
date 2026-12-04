@@ -4,6 +4,7 @@ import asyncio
 import json
 
 import aiohttp
+import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
@@ -73,6 +74,33 @@ async def async_setup(hass, config):
         if task is None:
             task = hass.async_create_background_task(stream(), "Automatic Lights diagnostics")
 
+    @websocket_api.require_admin
+    @websocket_api.websocket_command(
+        {"type": "automatic_lights/set_simulation", vol.Required("enabled"): bool}
+    )
+    @websocket_api.async_response
+    async def set_simulation(hass, connection, msg):
+        connector = aiohttp.UnixConnector(
+            path=hass.config.path(".automatic_lights", "cards.sock")
+        )
+        try:
+            async with aiohttp.ClientSession(
+                connector=connector, timeout=aiohttp.ClientTimeout(total=10)
+            ) as session:
+                async with session.post(
+                    "http://localhost/simulation", json={"enabled": msg["enabled"]}
+                ) as response:
+                    result = await response.json()
+                    if response.status >= 400:
+                        connection.send_error(msg["id"], "simulation_error", result["error"])
+                        return
+        except (aiohttp.ClientError, TimeoutError, OSError, ValueError):
+            connection.send_error(
+                msg["id"], "simulation_unavailable", "Automatic Lights is unavailable."
+            )
+            return
+        connection.send_result(msg["id"], result)
+
     async def stop(_event):
         if task is not None:
             task.cancel()
@@ -80,6 +108,7 @@ async def async_setup(hass, config):
 
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop)
     websocket_api.async_register_command(hass, subscribe)
+    websocket_api.async_register_command(hass, set_simulation)
     return True
 
 

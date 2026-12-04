@@ -11,10 +11,10 @@ const root = fileURLToPath(new URL('.', import.meta.url))
 const contentTypes = {html:'text/html; charset=utf-8', js:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8', json:'application/json; charset=utf-8'}
 const assets = new Map([['/', 'web/index.html'], ['/app.js', 'web/app.js'], ['/style.css','web/style.css'], ['/card-demo.js','web/card-demo.js'], ['/duration-presets.js','web/duration-presets.js'], ['/duration-picker.js','web/duration-picker.js'], ['/locale.js','web/locale.js'], ['/translations.js','web/translations.js'],
   ['/guide.js','web/guide.js'], ['/api/examples/basic','examples/basic.json'], ['/api/examples/shared-presence','examples/shared-presence.json']])
-const cardPath = /^\/cards\/(?:automatic-lights\.js|automatic-light-zone\.js|chunks\/[a-zA-Z0-9-]+\.js)$/
+const cardPath = /^\/cards\/(?:automatic-lights\.js|automatic-light-zone\.js|automatic-lights-simulation\.js|chunks\/[a-zA-Z0-9-]+\.js)$/
 const defaultCardsDirectory = '/homeassistant/www/automatic-lights-app'
 const cardSource = join(root, 'web/cards')
-const cardModules = ['automatic-lights.js','automatic-light-zone.js']
+const cardModules = ['automatic-lights.js','automatic-light-zone.js','automatic-lights-simulation.js']
 const maxConfigBytes = 2 * 1024 * 1024
 
 async function json(request, limit = maxConfigBytes, limitMessage = 'Konfiguracja przekracza 2 MiB.') {
@@ -82,15 +82,28 @@ export async function startCardBridge(runtime, directory) {
   } catch (error) {
     if (error.code !== 'ENOENT') throw error
   }
-  const server = createServer((request,response) => {
+  const server = createServer(async (request,response) => {
+    if (request.method === 'POST' && request.url === '/simulation') {
+      response.setHeader('Content-Type',contentTypes.json)
+      try {
+        const {enabled} = await json(request)
+        const state = await runtime.setSimulation(enabled)
+        response.end(JSON.stringify({requested:state.requested}))
+      } catch (error) {
+        response.writeHead(error.status ?? 400).end(JSON.stringify({error:error.message}))
+      }
+      return
+    }
     if (request.method !== 'GET' || request.url !== '/live') {
       response.writeHead(404).end()
       return
     }
     response.writeHead(200, {'Content-Type':'application/x-ndjson'})
     let last
-    const unsubscribe = runtime.subscribe(({connected, summary}) => {
-      const current = JSON.stringify(connected ? summary : null)
+    const unsubscribe = runtime.subscribe(({connected, summary, simulation}) => {
+      const current = JSON.stringify(connected && summary ? {...summary,simulation:{
+        requested:simulation.requested,phase:simulation.phase,source:simulation.source,next:simulation.next,
+      }} : null)
       if (current === last) return
       last = current
       if (response.writableNeedDrain) response.destroy()

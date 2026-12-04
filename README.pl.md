@@ -18,6 +18,10 @@
 | **Ręcznie zapal, automatycznie zgaś** | Lampę włączasz samodzielnie. Automat może ją zgasić po ustaniu obecności i upływie ustawionego czasu. |
 | **Wspólna obecność** | Czujka w jednej strefie może podtrzymywać światło w drugiej. Wyjścia tej samej strefy mogą mieć osobne tryby, np. główna lampa działa automatycznie, a dodatkowy LED tylko automatycznie gaśnie. |
 
+## Strefy wirtualne
+
+W panelu **Strefy wirtualne** połącz warunki obecności, stanu lamp lub automatyki w zagnieżdżone grupy AND i OR. Zapisanie reguły tworzy encję `binary_sensor.automatic_lights_<id>`. Opcja publikacji przy aktualizacji strefy pozwala przesłać do Home Assistant również wynik, który się nie zmienił.
+
 ## Pierwsze uruchomienie
 
 Dodatek działa w **Home Assistant OS** i instalacjach z Supervisorem.
@@ -59,7 +63,13 @@ Opcjonalna encja nieobecności pozwala uzależnić odtwarzanie od stanu pustego 
 
 1. W panelu **Karty Home Assistant** zainstaluj pliki kart i integracji.
 2. Kliknij **Dopisz do configuration.yaml** lub ręcznie dodaj `automatic_lights:` na głównym poziomie pliku. Zrestartuj Home Assistant, aby włączyć integrację. Ta jednorazowa konfiguracja udostępnia kartom administratorów dane stref przez WebSocket.
-3. Dodaj oba adresy z sekcji **Zasoby** jako moduły JavaScript. Następnie wklej YAML wygenerowany w panelu lub użyj jednego z przykładów poniżej.
+3. Dodaj podane adresy z sekcji **Zasoby** jako moduły JavaScript. Następnie wklej YAML wygenerowany w panelu lub użyj jednego z przykładów poniżej.
+
+**Karta symulacji obecności** pokazuje stan odtwarzania, dzień nagrania i godzinę następnego przełączenia. Administrator może włączyć lub wyłączyć symulację. Po aktualizacji zainstaluj ponownie pliki kart i integracji, a następnie zrestartuj Home Assistant.
+
+```yaml
+type: custom:automatic-lights-simulation
+```
 
 ![Karta pojedynczej strefy ze sterowaniem lampami oraz karta z przeglądem stref](screenshots/cards.png)
 

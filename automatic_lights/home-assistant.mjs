@@ -3,14 +3,15 @@ export function createHomeAssistant({token, core = 'http://supervisor/core', Soc
   const websocketUrl = new URL('websocket', base)
   websocketUrl.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:'
 
-  async function request(path, body, signal) {
+  async function request(path, body, signal, method = body === undefined ? 'GET' : 'POST') {
     const response = await fetch(new URL('api/' + path, base), {
-      method: body === undefined ? 'GET' : 'POST',
+      method,
       headers: {Authorization:'Bearer ' + token, 'Content-Type':'application/json'},
       body: body === undefined ? undefined : JSON.stringify(body),
       redirect: 'error',
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(6000)]) : AbortSignal.timeout(6000),
     })
+    if (method === 'DELETE' && response.status === 404) return null
     if (!response.ok) throw new Error('Home Assistant HTTP ' + response.status)
     return response.json()
   }
@@ -18,6 +19,9 @@ export function createHomeAssistant({token, core = 'http://supervisor/core', Soc
   let liveCall
   return {
     request,
+    removeState(entity, signal) {
+      return request('states/' + entity,undefined,signal,'DELETE')
+    },
     call(type, data) {
       if (!liveCall) throw new Error('Brak połączenia z Home Assistant')
       return liveCall(type,data)

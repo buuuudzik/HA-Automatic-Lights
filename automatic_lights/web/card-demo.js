@@ -1,5 +1,6 @@
 import './cards/automatic-lights.js'
 import './cards/automatic-light-zone.js'
+import './cards/automatic-lights-simulation.js'
 
 const names = {en:['Hallway','Kitchen'],pl:['Przedpokój','Kuchnia'],de:['Flur','Küche']}
 
@@ -31,6 +32,27 @@ export function mountCardDemo(container, language, config) {
   installPreviewElements()
   const labels = names[language] ?? names.en
   const type = config.type.slice('custom:'.length)
+  if (type === 'automatic-lights-simulation') {
+    const card = document.createElement(type)
+    const source = new Date(Date.now() - 86400000).toISOString().slice(0,10)
+    let requested = true
+    let listener
+    const emit = () => listener({summary:{simulation:{
+      requested,phase:requested ? 'running' : 'off',source:requested ? source : null,
+      next:requested ? Date.now() + 1800000 : null,
+    }}})
+    card.setConfig(config)
+    card.hass = {language,
+      connection:{async subscribeMessage(callback) {
+        listener = callback
+        emit()
+        return () => {listener = undefined}
+      }},
+      async callWS(message) {requested = message.enabled;emit()},
+    }
+    container.replaceChildren(card)
+    return
+  }
   const isZone = type === 'automatic-light-zone'
   const light = config.light_entity ?? 'light.demo_hall'
   const color = config.color_entity ?? light

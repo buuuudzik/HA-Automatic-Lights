@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild core/index.ts --bundle --platform=node --format=esm --outfile=core.mjs && esbuild cards/automatic-lights.js cards/automatic-light-zone.js --bundle --splitting --format=esm --outdir=web/cards --chunk-names=chunks/[name]-[hash]"
+    "build": "esbuild core/index.ts --bundle --platform=node --format=esm --outfile=core.mjs && esbuild cards/automatic-lights.js cards/automatic-light-zone.js cards/automatic-lights-simulation.js --bundle --splitting --format=esm --outdir=web/cards --chunk-names=chunks/[name]-[hash]"
   },
   "devDependencies": {
     "esbuild": "0.27.7",

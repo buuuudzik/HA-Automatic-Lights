@@ -1,5 +1,6 @@
 import {readFile, mkdir, rename, writeFile} from 'node:fs/promises'
 import {dirname} from 'node:path'
+import {validateVirtualZones} from './virtual-zones.mjs'
 
 const entityId = /^[a-z0-9_]+\.[a-z0-9_]+$/
 const key = /^[a-zA-Z0-9_.-]+$/
@@ -74,6 +75,7 @@ export function validateConfig(config) {
   ensure(record(config.timeTriggersIndex), 'timeTriggersIndex')
   ensure(Array.isArray(config.zones) && config.zones.length <= 200 && unique(config.zones, zone => zone?.id), 'zones')
   const ids = new Set(config.zones.map(zone => zone?.id))
+  if ('virtualZones' in config) ensure(validateVirtualZones(config.virtualZones), 'virtualZones')
   if ('presenceSimulation' in config) {
     const simulation = config.presenceSimulation
     ensure(record(simulation), 'presenceSimulation')

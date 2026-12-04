@@ -11,7 +11,7 @@ let exampleDraft
 let refreshZoneLog
 let refreshZoneControls, refreshGlobalControl
 let refreshQuick
-let refreshSimulation
+let refreshSimulation, refreshVirtualZones
 let zoneQuery = '', zoneFilter = '', reportQuery = ''
 const pendingLights = new Set()
 
@@ -232,6 +232,7 @@ function renderLive() {
   refreshZoneControls?.()
   refreshQuick?.()
   refreshSimulation?.(live?.simulation)
+  refreshVirtualZones?.()
   if (zoneList) {
     for (const node of zoneList.querySelectorAll('[data-zone]')) {
       const config = saved.config.zones.find(zone => zone.id === node.dataset.zone)
@@ -811,6 +812,109 @@ function renderSettings() {
   return panel
 }
 
+function renderVirtualZones() {
+  const panel = section(t('Strefy wirtualne'),t('Połącz warunki stref w grupy AND i OR. Po zapisaniu każda strefa wirtualna pojawi się w Home Assistant jako encja binarna.'))
+  const definitions = structuredClone(saved.config.virtualZones ?? [])
+  const publishedDefinitions = new Set(definitions)
+  const availableZones = saved.config.zones.map(({id,name}) => [id,name])
+  const rules = [
+    ['present','Obecność'],['absent','Brak obecności'],['lights_on','Co najmniej jedna lampa włączona'],
+    ['lights_off','Wszystkie lampy wyłączone'],['automation_on','Automatyka aktywna'],['automation_off','Automatyka wstrzymana'],
+  ].map(([value,label]) => [value,t(label)])
+  const list = box('stack')
+  const newCondition = () => ({zone:availableZones[0]?.[0] ?? '',condition:'present'})
+
+  function renderGroup(group, depth = 0) {
+    const [label,operator] = selectField(t('Operator grupy'),group.op,[
+      ['and',t('AND · wszystkie warunki')],['or',t('OR · co najmniej jeden warunek')],
+    ])
+    operator.addEventListener('change',() => {group.op = operator.value})
+    const contents = box('stack')
+    function drawRules() {
+      contents.replaceChildren(...group.rules.map((rule,index) => {
+        const remove = button(t('Usuń'),() => {group.rules.splice(index,1);drawRules()})
+        remove.disabled = group.rules.length === 1
+        if (rule.rules) return box('block',renderGroup(rule,depth + 1),box('row',remove))
+        const choices = availableZones.some(([id]) => id === rule.zone) || !rule.zone ? availableZones :
+          [...availableZones,[rule.zone,rule.zone]]
+        const [zoneLabel,zone] = selectField(t('Strefa'),rule.zone,choices)
+        const [conditionLabel,condition] = selectField(t('Warunek'),rule.condition,rules)
+        zone.addEventListener('change',() => {rule.zone = zone.value})
+        condition.addEventListener('change',() => {rule.condition = condition.value})
+        return box('block',box('fields',zoneLabel,conditionLabel),box('row',remove))
+      }))
+      addRule.disabled = !availableZones.length || group.rules.length >= 20
+      addGroup.disabled = addRule.disabled || depth >= 7
+    }
+    const addRule = button(t('Dodaj warunek'),() => {group.rules.push(newCondition());drawRules()})
+    const addGroup = button(t('Dodaj grupę'),() => {group.rules.push({op:'or',rules:[newCondition()]});drawRules()})
+    drawRules()
+    return box('stack',label,contents,box('row',addRule,addGroup))
+  }
+
+  function drawDefinitions() {
+    list.replaceChildren(...definitions.map(definition => {
+      const [nameLabel,name] = field(t('Nazwa'),definition.name,{maxlength:100})
+      const [idLabel,id] = field(t('Identyfikator encji'),definition.id,{maxlength:60,pattern:'[a-z0-9_]+'})
+      const published = publishedDefinitions.has(definition)
+      id.readOnly = Boolean(published)
+      const forceLabel = el('label',t('Publikuj także po aktualizacji strefy, gdy wynik jest bez zmian'),{class:'check'})
+      const force = el('input',null,{type:'checkbox'})
+      force.checked = definition.forceUpdate
+      forceLabel.prepend(force)
+      const entity = el('code',null,{'data-virtual-id':definition.id})
+      const updateId = () => {
+        definition.id = id.value
+        entity.dataset.virtualId = id.value
+        refreshVirtualZones?.()
+      }
+      id.addEventListener('input',() => {definition.manualId = true;updateId()})
+      name.addEventListener('input',() => {
+        definition.name = name.value
+        if (!published && !definition.manualId) {
+          id.value = name.value.normalize('NFKD').replace(/\p{Mark}/gu,'').toLowerCase().replaceAll('ł','l')
+            .replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,60)
+          updateId()
+        }
+      })
+      force.addEventListener('change',() => {definition.forceUpdate = force.checked})
+      return box('block',box('fields',nameLabel,idLabel),entity,forceLabel,renderGroup(definition.rule),
+        box('row',button(t('Usuń strefę wirtualną'),() => {
+          definitions.splice(definitions.indexOf(definition),1)
+          drawDefinitions()
+        })))
+    }))
+    create.disabled = !availableZones.length || definitions.length >= 50
+    refreshVirtualZones?.()
+  }
+  refreshVirtualZones = () => {
+    for (const node of list.querySelectorAll('[data-virtual-id]')) {
+      const id = node.dataset.virtualId
+      const status = live?.connected && live.virtualZones?.find(item => item.id === id)
+      node.textContent = id ? 'binary_sensor.automatic_lights_' + id +
+        (status?.error ? ' · ' + t(status.error) : status?.state ? ' · ' + status.state : '') : ''
+    }
+  }
+  const create = button(t('Dodaj strefę wirtualną'),() => {
+    definitions.push({id:'',name:'',forceUpdate:false,rule:{op:'or',rules:[newCondition()]}})
+    drawDefinitions()
+    list.lastElementChild.querySelector('input').focus()
+  })
+  const apply = button(t('Zapisz'),async () => {
+    if (definitions.some(item => !item.name.trim() || !/^[a-z0-9_]{1,60}$/.test(item.id)) ||
+        new Set(definitions.map(item => item.id)).size !== definitions.length) {
+      feedback(t('Podaj nazwę i unikalny identyfikator każdej strefy wirtualnej.'),true)
+      return
+    }
+    const virtualZones = definitions.map(({id,name,forceUpdate,rule}) => ({id,name:name.trim(),forceUpdate,rule}))
+    if (await save({...saved.config,virtualZones})) render()
+  },'primary')
+  drawDefinitions()
+  if (!availableZones.length) panel.append(el('p',t('Dodaj zwykłą strefę, aby utworzyć strefę wirtualną.')))
+  panel.append(list,box('row',create,apply))
+  return panel
+}
+
 function renderBackup() {
   const panel = section(t('Kopie i przykłady'))
   const download = el('a',t('Pobierz kopię konfiguracji'),{class:'button',href:'api/backup',download:''})
@@ -1137,6 +1241,9 @@ function renderSimulation() {
 
 const cardDrafts = new Map()
 const cardFields = {
+  'automatic-lights-simulation': [
+    ['title','Tytuł','Nagłówek karty. Puste pole używa domyślnego tytułu.'],
+  ],
   'automatic-lights': [
     ['title','Tytuł','Nagłówek karty. Puste pole używa domyślnego tytułu.'],
     ['max_height','Maksymalna wysokość karty (px)','Opcjonalny limit wysokości karty. Zawartość pod nagłówkiem przewija się po przekroczeniu limitu.',{type:'number',min:1,step:'any'}],
@@ -1321,7 +1428,7 @@ function renderCards() {
   const installation = el('p',t('Sprawdzanie zainstalowanych kart…'),{role:'status',class:'muted'})
   const resourceYaml = resources => resources.map(url => '- url: ' + url + '\n  type: module').join('\n')
   const {pre:resources,copy:copyResources} = yamlOutput(resourceYaml(
-    ['automatic-lights.js','automatic-light-zone.js'].map(file => '/local/automatic-lights-app/' + file)))
+    ['automatic-lights.js','automatic-light-zone.js','automatic-lights-simulation.js'].map(file => '/local/automatic-lights-app/' + file)))
   function showCardStatus({state, resources: urls}) {
     installation.textContent = t({
       current:'Zainstalowane pliki kart są aktualne.',
@@ -1418,24 +1525,26 @@ function renderCards() {
   integrationStep.append(integrationYaml)
   const resourcesStep = el('li')
   resourcesStep.append(box('block',el('h3',t('Dodaj zasoby dashboardu')),
-    el('p',t('W ustawieniach zasobów dashboardu dodaj oba adresy jako moduły JavaScript. Następnie dodaj kartę z YAML-u wygenerowanego poniżej.')),
+    el('p',t('W ustawieniach zasobów dashboardu dodaj podane adresy jako moduły JavaScript. Następnie dodaj kartę z YAML-u wygenerowanego poniżej.')),
     resources,copyResources,el('p',t('Po aktualizacji podmień adresy istniejących zasobów na powyższe i odśwież dashboard.'),{class:'muted'})))
   steps.append(installStep,integrationStep,resourcesStep)
   setup.append(steps)
   panel.append(setup,
     cardBuilder('automatic-lights',t('Przegląd stref'),entityLists),
-    cardBuilder('automatic-light-zone',t('Jedna strefa'),entityLists))
+    cardBuilder('automatic-light-zone',t('Jedna strefa'),entityLists),
+    cardBuilder('automatic-lights-simulation',t('Symulacja obecności'),entityLists))
   refreshStatus.click()
   return panel
 }
 
 const navigation = {
+  virtualZones:['Strefy wirtualne','◇'],
   zones:['Strefy','▤'], quick:['Szybkie sterowanie','⚡'], settings:['Ustawienia','⚙'],
   backup:['Kopie i przykłady','⇩'], cards:['Karty Home Assistant','▦'], guide:['Przewodnik','?'], simulation:['Symulacja obecności','◴'],
 }
 function render() {
   $('nav').setAttribute('aria-label',t('Widoki'))
-  zoneList = report = refreshZoneLog = refreshQuick = refreshZoneControls = refreshGlobalControl = refreshSimulation = null
+  zoneList = report = refreshZoneLog = refreshQuick = refreshZoneControls = refreshGlobalControl = refreshSimulation = refreshVirtualZones = null
   for (const nav of document.querySelectorAll('[data-view]')) {
     const [label, icon] = navigation[nav.dataset.view]
     nav.replaceChildren(el('span',icon,{'aria-hidden':'true',class:'nav-icon'}),document.createTextNode(t(label)))
@@ -1443,8 +1552,8 @@ function render() {
     else nav.removeAttribute('aria-current')
   }
   overview = box('row')
-  $('#overview').replaceChildren(el('h1',{zones:t('Sterowanie światłem'),quick:t('Szybkie sterowanie'),settings:t('Ustawienia'),backup:t('Konfiguracja'),cards:t('Karty'),guide:t('Przewodnik'),simulation:t('Symulacja obecności')}[view]),overview)
-  $('#view').replaceChildren(({zones:renderZones,quick:renderQuick,settings:renderSettings,backup:renderBackup,cards:renderCards,guide:renderGuide,simulation:renderSimulation})[view]())
+  $('#overview').replaceChildren(el('h1',{zones:t('Sterowanie światłem'),quick:t('Szybkie sterowanie'),settings:t('Ustawienia'),backup:t('Konfiguracja'),cards:t('Karty'),guide:t('Przewodnik'),simulation:t('Symulacja obecności'),virtualZones:t('Strefy wirtualne')}[view]),overview)
+  $('#view').replaceChildren(({zones:renderZones,quick:renderQuick,settings:renderSettings,backup:renderBackup,cards:renderCards,guide:renderGuide,simulation:renderSimulation,virtualZones:renderVirtualZones})[view]())
   renderLive()
 }
 
