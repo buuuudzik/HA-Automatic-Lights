@@ -256,3 +256,13 @@ select.studio-select:disabled { opacity:.55; cursor:default; }
 .simulation-legend [data-kind="planned"]::before { background:transparent; border:1px dashed var(--soft); }
 .simulation-legend [data-kind="confirmed"]::before { background:light-dark(#1e5ab0,#a8c9ff); }
 .simulation-legend [data-kind="failed"]::before { background:var(--danger); }
+
+.coffee-link {
+  display: inline-flex; align-items: center; justify-content: center;
+  margin-block-start: .65rem; padding: .35rem .65rem; min-block-size: 2rem;
+  border: 1px solid #e8c85b; border-radius: .55rem;
+  background: #ffe083; color: #302407; font-size: .85rem; font-weight: 650;
+  text-decoration: none; white-space: nowrap;
+}
+.coffee-link:hover { background: #ffd35c; }
+.coffee-link:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }

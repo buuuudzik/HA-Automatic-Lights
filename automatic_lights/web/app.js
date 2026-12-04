@@ -823,7 +823,8 @@ function renderSettings() {
       if (await save(JSON.parse(input.value))) {zoneId = null;render()}
     } catch (error) {feedback(t(error.message),true)}
   }))
-  panel.append(advanced,renderConfigurationBackup(),renderSimulationBackup())
+  panel.append(advanced,renderConfigurationBackup(),renderSimulationBackup(),
+    el('a', 'Buy me a coffee', {class: 'coffee-link', href: 'https://buymeacoffee.com/buuuudzik', target: '_blank', rel: 'noopener noreferrer'}))
   return panel
 }
 
