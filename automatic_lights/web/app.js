@@ -645,7 +645,15 @@ function zoneLogView(id) {
 }
 
 function zoneControlPanel(zone, compact = false) {
-  const panel = box(compact ? 'zone-controls compact-controls' : 'zone-controls')
+  const controlsPanel = box('zone-controls')
+  const panel = compact ? el('details',null,{class:'quick-zone-controls'}) : controlsPanel
+  const summary = compact ? el('summary') : null
+  const currentPhase = compact ? pill('') : null
+  const currentTime = compact ? el('small',null,{title:t('Czas świecenia po obecności')}) : null
+  if (summary) {
+    summary.append(box('row quick-zone-state',currentPhase,currentTime,el('span',t('Zmień'),{class:'quick-zone-edit'})))
+    panel.append(summary,controlsPanel)
+  }
   let previous, pending = false
   async function change(values) {
     if (pending) return
@@ -675,7 +683,8 @@ function zoneControlPanel(zone, compact = false) {
       () => change({disabled:!controls.disabled})), '⚙')
     action.disabled = pending || controls.disabled === null || Boolean(controls.disabledEntity && !live?.connected)
     const phase = controls.disabled === null ? t('Stan niedostępny') : controls.disabled ? t('Automatyka wstrzymana') : t('Automatyka aktywna')
-    const automation = box('stack',box('row',pill(phase,controls.disabled === false ? 'green' : 'warm'),action))
+    const automation = box('stack',compact ? box('row',action) :
+      box('row',pill(phase,controls.disabled === false ? 'green' : 'warm'),action))
     if (controls.disabledEntity) automation.append(el('small',controls.disabledEntity))
     const timeLabel = seconds => seconds === 0 && controls.disabledEntity ? t('Bez podtrzymania') :
       new Intl.NumberFormat(language,{style:'unit',unit:seconds >= 60 && seconds % 60 === 0 ? 'minute' : 'second'})
@@ -687,12 +696,18 @@ function zoneControlPanel(zone, compact = false) {
       custom:t('Własny czas'),inputLabel:t('Własny czas (s)'),apply:t('Ustaw czas'),cancel:t('Anuluj'),
       min:controls.min,max:controls.max,step:controls.step}
     picker.addEventListener('duration-select',event => change({duration:event.detail}))
-    const duration = box('stack',
-      withIcon(el('h3',t('Czas świecenia po obecności')),'◴'),
-      el('small',t('Aktualny czas: ') + (controls.seconds === null ? '—' : timeLabel(controls.seconds))),
-      picker)
+    const time = controls.seconds === null ? '—' : timeLabel(controls.seconds)
+    const duration = box('stack',withIcon(el('h3',t('Czas świecenia po obecności')),'◴'))
+    if (!compact) duration.append(el('small',t('Aktualny czas: ') + time))
+    duration.append(picker)
     if (controls.durationEntity) duration.append(el('small',controls.durationEntity))
-    panel.replaceChildren(automation,duration)
+    if (compact) {
+      currentPhase.textContent = phase
+      currentPhase.dataset.tone = controls.disabled === false ? 'green' : 'warm'
+      currentTime.textContent = time
+      currentTime.setAttribute('aria-label',t('Aktualny czas: ') + time)
+    }
+    controlsPanel.replaceChildren(automation,duration)
   }
   refresh()
   return {panel,refresh}

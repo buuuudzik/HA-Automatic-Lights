@@ -29,15 +29,15 @@ En una instalación nueva o después de restaurar una configuración, la automat
 
 ### Guía y ejemplos
 
-La guía explica la configuración, las pruebas y el diagnóstico. Incluye ocho escenarios con instrucciones y una prueba. Crear una zona desde un ejemplo abre un borrador junto a las zonas existentes. En **Copias y ejemplos** puedes descargar o restaurar una configuración completa e importar una configuración de Node-RED. Una importación completa sustituye la configuración actual.
+La guía explica la configuración, las pruebas y el diagnóstico. Incluye ocho escenarios con instrucciones y una prueba. Crear una zona desde un ejemplo abre un borrador junto a las zonas existentes. En **Ajustes** puedes descargar o restaurar la configuración y el historial de simulación, e importar una configuración de Node-RED. Una importación completa sustituye la configuración actual.
 
 ![Guía con escenarios y botones para crear borradores de zona](screenshots/guide.png)
 
 ## Control y diagnóstico
 
-En **Controles rápidos** puedes ver todas las zonas, encender o apagar luces a mano, pausar la automatización y cambiar el tiempo de espera. Los filtros ayudan a localizar las luces encendidas o no disponibles. El control manual sigue disponible con la automatización en pausa.
+En **Dashboard** puedes ver todas las zonas y encender o apagar luces a mano. Abre **Cambiar** en una zona para pausar su automatización o cambiar el tiempo de espera. Los filtros ayudan a localizar las luces encendidas o no disponibles. El control manual sigue disponible con la automatización en pausa.
 
-![Controles rápidos de varias zonas con estado de las luces y tiempos de espera](screenshots/quick.png)
+![Dashboard con el estado de las luces, la automatización y los tiempos de espera actuales](screenshots/quick.png)
 
 En **Zonas**, consulta la última decisión, las lecturas de sensores y los bloqueos. El historial de zona muestra las últimas 50 decisiones, órdenes manuales y errores desde el inicio. En el editor puedes configurar por luz el modo de control, el color y los horarios. Las reglas avanzadas, como los bloqueos de sensores, están en el JSON completo de la zona.
 
@@ -65,7 +65,7 @@ La **tarjeta de simulación de presencia** muestra el estado, el día de origen 
 type: custom:automatic-lights-simulation
 ```
 
-![Tarjeta de control de una zona y tarjeta de vista general](screenshots/cards.png)
+![Vista previa de los widgets de zona, vista general y simulación de presencia](screenshots/cards.png)
 
 La **vista general de zonas** muestra estados, filtros y datos de diagnóstico. Puedes limitar la altura con `max_height` en píxeles.
 

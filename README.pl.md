@@ -22,6 +22,8 @@
 
 W panelu **Strefy wirtualne** połącz warunki obecności, stanu lamp lub automatyki w zagnieżdżone grupy AND i OR. Zapisanie reguły tworzy encję `binary_sensor.automatic_lights_<id>`. Opcja publikacji przy aktualizacji strefy pozwala przesłać do Home Assistant również wynik, który się nie zmienił.
 
+![Strefa wirtualna z zagnieżdżonymi grupami AND i OR](screenshots/virtual-zones.png)
+
 ## Pierwsze uruchomienie
 
 Dodatek działa w **Home Assistant OS** i instalacjach z Supervisorem.
@@ -35,15 +37,17 @@ Nowa instalacja i konfiguracja przywrócona z kopii zaczynają z wstrzymaną aut
 
 ### Przewodnik i przykłady
 
-Przewodnik zawiera instrukcję uruchomienia, testowania i diagnozowania stref oraz osiem gotowych scenariuszy. Każdy opisuje konfigurację i podpowiada, co sprawdzić po jej zapisaniu. Otwarcie przykładu tworzy szkic nowej strefy obok istniejących. W **Kopiach i przykładach** możesz też pobrać pełną konfigurację, przywrócić kopię lub zaimportować konfigurację Node-RED. Import pełnego pliku zastępuje bieżącą konfigurację.
+Przewodnik zawiera instrukcję uruchomienia, testowania i diagnozowania stref oraz osiem gotowych scenariuszy. Każdy opisuje konfigurację i podpowiada, co sprawdzić po jej zapisaniu. Otwarcie przykładu tworzy szkic nowej strefy obok istniejących. W **Ustawieniach** możesz pobrać lub przywrócić kopie konfiguracji i historii symulacji oraz zaimportować konfigurację Node-RED. Przewodnik zawiera też przykłady pełnej konfiguracji. Import pełnego pliku zastępuje bieżącą konfigurację.
 
 ![Przewodnik ze scenariuszami i przyciskami tworzenia stref z przykładów](screenshots/guide.png)
 
+![Kopie konfiguracji i historii symulacji w Ustawieniach](screenshots/settings.png)
+
 ## Obsługa i diagnostyka
 
-W **Szybkim sterowaniu** możesz zobaczyć stan wszystkich stref, włączyć lampę ręcznie, wstrzymać automatykę strefy albo zmienić czas podtrzymania. Filtry pomagają znaleźć włączone lampy lub niedostępne encje. Ręczne przełączniki działają również przy wstrzymanej automatyce.
+W zakładce **Dashboard** zobaczysz stan wszystkich stref i ręcznie przełączysz lampy. Rozwiń **Zmień** w strefie, aby wstrzymać automatykę lub zmienić czas świecenia. Filtry pomagają znaleźć włączone lampy lub niedostępne encje. Ręczne przełączniki działają również przy wstrzymanej automatyce.
 
-![Szybkie sterowanie kilkoma strefami z podglądem lamp i czasem podtrzymania](screenshots/quick.png)
+![Dashboard ze stanem lamp, automatyki i aktualnym czasem świecenia](screenshots/quick.png)
 
 W zakładce **Strefy** sprawdzisz bieżącą decyzję, stan czujników i blokady. **Historia strefy** pokazuje ostatnie 50 decyzji, ręcznych poleceń i błędów od uruchomienia dodatku. Edytor umożliwia ustawienie osobnych trybów, kolorów i harmonogramów dla lamp. Bardziej zaawansowane reguły, takie jak bramki czujników, możesz zmieniać w pełnym JSON-ie strefy.
 
@@ -71,7 +75,7 @@ Opcjonalna encja nieobecności pozwala uzależnić odtwarzanie od stanu pustego 
 type: custom:automatic-lights-simulation
 ```
 
-![Karta pojedynczej strefy ze sterowaniem lampami oraz karta z przeglądem stref](screenshots/cards.png)
+![Podgląd widżetów strefy, przeglądu stref i symulacji obecności](screenshots/cards.png)
 
 **Przegląd stref** pokazuje stan, filtry i diagnostykę. Opcjonalny `max_height` w pikselach ogranicza wysokość karty.
 

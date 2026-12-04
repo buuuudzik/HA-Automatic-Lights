@@ -1,4 +1,5 @@
 export const messages = {
+  "Zmień": ["Change", "Ändern", "Cambiar"],
   "Kopia konfiguracji": ["Configuration backup", "Konfigurationssicherung", "Copia de la configuración"],
   "Przykłady pełnej konfiguracji": ["Full configuration examples", "Beispiele für vollständige Konfigurationen", "Ejemplos de configuración completa"],
   "Widżety": ["Widgets", "Widgets", "Widgets"],

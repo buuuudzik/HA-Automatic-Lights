@@ -29,15 +29,15 @@ Bei einer neuen Installation und nach dem Wiederherstellen einer Konfiguration i
 
 ### Leitfaden und Beispiele
 
-Der Leitfaden erklärt Einrichtung, Tests und Fehlersuche. Für acht Szenarien gibt es Anleitungen und einen Test. Ein Beispiel öffnet einen Zonenentwurf neben den vorhandenen Zonen. Unter **Sicherungen und Beispiele** kannst du eine vollständige Konfiguration herunterladen, wiederherstellen oder eine Node-RED-Konfiguration importieren. Ein vollständiger Import ersetzt die aktuelle Konfiguration.
+Der Leitfaden erklärt Einrichtung, Tests und Fehlersuche. Für acht Szenarien gibt es Anleitungen und einen Test. Ein Beispiel öffnet einen Zonenentwurf neben den vorhandenen Zonen. In den **Einstellungen** kannst du Konfiguration und Simulationsverlauf sichern oder wiederherstellen und eine Node-RED-Konfiguration importieren. Ein vollständiger Import ersetzt die aktuelle Konfiguration.
 
 ![Leitfaden mit Beleuchtungsszenarien und Aktionen zum Erstellen von Zonenentwürfen](screenshots/guide.png)
 
 ## Steuerung und Diagnose
 
-Unter **Schnellsteuerung** siehst du alle Zonen. Schalte Lampen manuell, pausiere die Automatik einer Zone oder ändere ihre Nachlaufzeit. Filter helfen, eingeschaltete oder nicht verfügbare Lampen zu finden. Manuelles Schalten bleibt auch bei pausierter Automatik möglich.
+Im **Dashboard** siehst du alle Zonen und kannst Lampen manuell schalten. Über **Ändern** kannst du die Automatik einer Zone pausieren oder ihre Nachlaufzeit ändern. Filter helfen, eingeschaltete oder nicht verfügbare Lampen zu finden. Manuelles Schalten bleibt auch bei pausierter Automatik möglich.
 
-![Schnellsteuerung mehrerer Zonen mit Lichtzuständen und Nachlaufzeiten](screenshots/quick.png)
+![Dashboard mit Lichtzuständen, Automatikstatus und aktuellen Nachlaufzeiten](screenshots/quick.png)
 
 Unter **Zonen** kannst du die aktuelle Entscheidung, Sensormeldungen und Sperren prüfen. Der Zonenverlauf enthält die letzten 50 Entscheidungen, manuellen Befehle und Fehler seit dem Start. Der Editor bietet pro Lampe Steuermodus, Farbe und Zeitplan. Erweiterte Regeln wie Meldersperren findest du im vollständigen JSON der Zone.
 
@@ -65,7 +65,7 @@ Die **Karte für die Anwesenheitssimulation** zeigt den Status, den Aufzeichnung
 type: custom:automatic-lights-simulation
 ```
 
-![Einzelzonenkarte mit Lichtsteuerung und Karte zur Zonenübersicht](screenshots/cards.png)
+![Vorschau der Widgets für Zone, Zonenübersicht und Anwesenheitssimulation](screenshots/cards.png)
 
 Die **Zonenübersicht** zeigt Zustand, Filter und Diagnose. Mit `max_height` kannst du optional die Höhe in Pixeln begrenzen.
 

@@ -22,6 +22,8 @@
 
 In **Virtual zones**, combine presence, lighting or automation conditions with nested AND and OR groups. Saving publishes a `binary_sensor.automatic_lights_<id>` entity. Enable publishing on zone updates to notify Home Assistant even when the combined result stays the same.
 
+![Virtual zone with nested AND and OR groups](screenshots/en/virtual-zones.png)
+
 ## Get started
 
 1. Click **Add app repository** and confirm in Home Assistant.
@@ -33,15 +35,17 @@ New installations and restored configurations start with automation paused. The 
 
 ### Guide and examples
 
-The guide walks through setup, testing, troubleshooting, and eight scenarios. Each includes instructions and a test. Creating a zone from an example opens a draft without replacing your existing zones. **Backups & examples** lets you download or restore a full configuration and import a Node-RED configuration. A full import replaces the current configuration.
+The guide walks through setup, testing, troubleshooting, and eight scenarios. Each includes instructions and a test. Creating a zone from an example opens a draft without replacing your existing zones. In **Settings**, you can download or restore configuration and simulation history backups and import a Node-RED configuration. The guide also includes complete sample configurations. A full import replaces the current configuration.
 
 ![Guide with lighting scenarios and buttons to create zone drafts](screenshots/en/guide.png)
 
+![Configuration and simulation history backups in Settings](screenshots/en/settings.png)
+
 ## Controls and diagnostics
 
-Use **Dashboard** to see all zones, switch a light manually, pause a zone, or change its hold time. Filter by light state to find active or unavailable lights. Manual light switches remain available while automation is paused.
+Use **Dashboard** to see all zones and switch lights manually. Expand **Change** on a zone to pause its automation or change the hold time. Filter by light state to find active or unavailable lights. Manual light switches remain available while automation is paused.
 
-![Quick controls for several zones, showing light state and hold-time presets](screenshots/en/quick.png)
+![Dashboard showing light state, automation status and current hold time](screenshots/en/quick.png)
 
 In **Zones**, inspect the current decision, sensor readings, and blockers. **Zone history** shows the last 50 decisions, manual commands, and errors since startup. Set control mode, color, and schedules for individual lights in the editor. Advanced rules such as detector gates are available in the zone's full JSON.
 
@@ -69,7 +73,7 @@ The **presence simulation card** shows playback status, the source day and the n
 type: custom:automatic-lights-simulation
 ```
 
-![Dashboard card setup with installation steps, JavaScript resources, and configuration fields](screenshots/en/cards.png)
+![Preview of the zone, overview and presence simulation widgets](screenshots/en/cards.png)
 
 The **zone overview** shows status, filters, and diagnostics. Optionally set `max_height` in pixels.
 
