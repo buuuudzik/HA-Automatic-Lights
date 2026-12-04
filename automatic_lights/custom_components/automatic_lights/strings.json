@@ -1,0 +1,11 @@
+{
+  "title": "Automatic Lights",
+  "config": {
+    "step": {
+      "user": {"title": "Connect Automatic Lights", "description": "Start the Automatic Lights app, then confirm to connect its local dashboard bridge. No YAML or credentials are required."},
+      "discovery_confirm": {"title": "Automatic Lights discovered", "description": "Connect the Automatic Lights app to Home Assistant? This enables live status and controls for administrator dashboard cards."}
+    },
+    "error": {"cannot_connect": "Cannot connect to the Automatic Lights app. Start the app and try again."},
+    "abort": {"already_configured": "Automatic Lights is already configured."}
+  }
+}

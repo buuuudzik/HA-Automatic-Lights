@@ -66,8 +66,8 @@ Opcjonalna encja nieobecności pozwala uzależnić odtwarzanie od stanu pustego 
 ## Karty na dashboardzie Home Assistanta
 
 1. W panelu **Widżety** zainstaluj pliki kart i integracji.
-2. Kliknij **Dopisz do configuration.yaml** lub ręcznie dodaj `automatic_lights:` na głównym poziomie pliku. Zrestartuj Home Assistant, aby włączyć integrację. Ta jednorazowa konfiguracja udostępnia kartom administratorów dane stref przez WebSocket.
-3. Dodaj podane adresy z sekcji **Zasoby** jako moduły JavaScript. Następnie wklej YAML wygenerowany w panelu lub użyj jednego z przykładów poniżej.
+2. Po instalacji plików zrestartuj Home Assistant jeden raz. W **Ustawienia → Urządzenia i usługi** potwierdź wykrytą integrację **Automatic Lights**. Alternatywnie wybierz **Dodaj integrację → Automatic Lights**. Nie potrzeba YAML ani danych logowania. Istniejąca konfiguracja YAML zostanie zaimportowana automatycznie; stary wpis można potem usunąć ręcznie. Dostęp do kart pozostaje ograniczony do administratorów.
+3. Instalator automatycznie rejestruje trzy moduły JavaScript i aktualizuje ich wersjonowane adresy bez duplikatów. Odśwież dashboard i wklej YAML karty z panelu lub przykładu poniżej. Dla zasobów zarządzanych w YAML lub błędu rejestracji użyj sekcji **Ręczna konfiguracja zasobów**. Układ dashboardu nie jest zmieniany.
 
 **Karta symulacji obecności** pokazuje stan odtwarzania, dzień nagrania i godzinę następnego przełączenia. Administrator może włączyć lub wyłączyć symulację. Po aktualizacji zainstaluj ponownie pliki kart i integracji, a następnie zrestartuj Home Assistant.
 
@@ -91,7 +91,7 @@ type: custom:automatic-light-zone
 zone_id: zone.przedpokoj
 ```
 
-Przy starcie dodatku zainstalowane pliki kart są odświeżane. W panelu można sprawdzić ich wersję lub zainstalować je ponownie. Jeśli dashboard nadal ładuje starszą wersję, podmień adresy istniejących zasobów na wersjonowane adresy z panelu i odśwież dashboard.
+Przy starcie dodatku pliki kart są odświeżane. Po aktualizacji zainstaluj je ponownie z panelu, aby automatycznie zaktualizować adresy zasobów, i odśwież dashboard. Jeśli rejestracja się nie powiedzie, sprawdź połączenie i ponów instalację lub użyj instrukcji ręcznej.
 
 ## Pliki i uruchomienie lokalne
 

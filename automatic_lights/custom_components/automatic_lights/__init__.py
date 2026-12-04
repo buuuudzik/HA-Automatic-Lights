@@ -10,9 +10,41 @@ from homeassistant.components import websocket_api
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import callback
 
+from .const import DOMAIN, SOCKET_DIRECTORY, SOCKET_NAME
+
 
 async def async_setup(hass, config):
+    """Register the bridge and import legacy YAML setup when present."""
+    await _async_register_bridge(hass)
+    if DOMAIN in config:
+        # A leftover YAML entry must not re-enable a disabled UI entry.
+        hass.data[DOMAIN]["enabled"] = not hass.config_entries.async_entries(DOMAIN)
+        hass.async_create_task(hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": "import"}, data={}
+        ))
+    return True
+
+
+async def async_setup_entry(hass, entry):
+    """Enable the bridge for a UI-managed integration entry."""
+    await _async_register_bridge(hass)
+    hass.data[DOMAIN]["enabled"] = True
+    hass.data[DOMAIN]["start"]()
+    return True
+
+
+async def async_unload_entry(hass, entry):
+    """Stop streaming and disable commands when the entry is unloaded."""
+    hass.data[DOMAIN]["enabled"] = False
+    await hass.data[DOMAIN]["stop"]()
+    return True
+
+
+async def _async_register_bridge(hass):
     """Register the diagnostics subscription and share one stream from the add-on."""
+    if DOMAIN in hass.data:
+        return
+    state = hass.data[DOMAIN] = {"enabled": False}
     subscribers = set()
     task = None
     summary = None
@@ -24,7 +56,7 @@ async def async_setup(hass, config):
     async def stream():
         nonlocal summary
         connector = aiohttp.UnixConnector(
-            path=hass.config.path(".automatic_lights", "cards.sock")
+            path=hass.config.path(SOCKET_DIRECTORY, SOCKET_NAME)
         )
         timeout = aiohttp.ClientTimeout(total=None, connect=5, sock_read=45)
         async with aiohttp.ClientSession(
@@ -49,11 +81,20 @@ async def async_setup(hass, config):
                     broadcast({"summary": None})
                 await asyncio.sleep(2)
 
+    @callback
+    def start():
+        nonlocal task
+        if subscribers and task is None and state["enabled"]:
+            task = hass.async_create_background_task(stream(), "Automatic Lights diagnostics")
+
     @websocket_api.require_admin
     @websocket_api.websocket_command({"type": "automatic_lights/subscribe"})
     @callback
     def subscribe(hass, connection, msg):
         nonlocal task, summary
+        if not state["enabled"]:
+            connection.send_error(msg["id"], "not_loaded", "Set up the Automatic Lights integration first.")
+            return
         message_id = msg["id"]
 
         def forward(message):
@@ -71,8 +112,7 @@ async def async_setup(hass, config):
         connection.subscriptions[message_id] = unsubscribe
         connection.send_result(message_id)
         forward({"summary": summary})
-        if task is None:
-            task = hass.async_create_background_task(stream(), "Automatic Lights diagnostics")
+        start()
 
     @websocket_api.require_admin
     @websocket_api.websocket_command(
@@ -80,8 +120,11 @@ async def async_setup(hass, config):
     )
     @websocket_api.async_response
     async def set_simulation(hass, connection, msg):
+        if not state["enabled"]:
+            connection.send_error(msg["id"], "not_loaded", "Set up the Automatic Lights integration first.")
+            return
         connector = aiohttp.UnixConnector(
-            path=hass.config.path(".automatic_lights", "cards.sock")
+            path=hass.config.path(SOCKET_DIRECTORY, SOCKET_NAME)
         )
         try:
             async with aiohttp.ClientSession(
@@ -101,11 +144,17 @@ async def async_setup(hass, config):
             return
         connection.send_result(msg["id"], result)
 
-    async def stop(_event):
+    async def stop(_event=None):
+        nonlocal task, summary
         if task is not None:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
+            task = None
+        summary = None
+        broadcast({"summary": None})
 
+    state["stop"] = stop
+    state["start"] = start
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop)
     websocket_api.async_register_command(hass, subscribe)
     websocket_api.async_register_command(hass, set_simulation)

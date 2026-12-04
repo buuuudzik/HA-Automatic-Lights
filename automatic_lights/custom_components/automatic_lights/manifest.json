@@ -1,9 +1,10 @@
 {
   "domain": "automatic_lights",
   "name": "Automatic Lights",
+  "config_flow": true,
   "documentation": "https://contributors.home-assistant.io/frontend/extending/websocket-api/",
   "dependencies": ["websocket_api"],
   "integration_type": "service",
   "iot_class": "local_push",
-  "version": "0.1.1"
+  "version": "0.2.0"
 }

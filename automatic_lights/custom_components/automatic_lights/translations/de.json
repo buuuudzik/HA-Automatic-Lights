@@ -1,0 +1,11 @@
+{
+  "title": "Automatic Lights",
+  "config": {
+    "step": {
+      "user": {"title": "Automatic Lights verbinden", "description": "Starte die Automatic-Lights-App und bestätige die Verbindung zur lokalen Kartenanbindung. YAML und Zugangsdaten sind nicht erforderlich."},
+      "discovery_confirm": {"title": "Automatic Lights entdeckt", "description": "Die Automatic-Lights-App mit Home Assistant verbinden? Dies ermöglicht Live-Status und Steuerung für Dashboard-Karten von Administratoren."}
+    },
+    "error": {"cannot_connect": "Keine Verbindung zur Automatic-Lights-App. Starte die App und versuche es erneut."},
+    "abort": {"already_configured": "Automatic Lights ist bereits eingerichtet."}
+  }
+}

@@ -1433,7 +1433,7 @@ function cardBuilder(type, title, entityLists) {
   if (isZone) builder.append(box('stack',
     box('stack',el('code','duration_presets'),el('small',t('Opcjonalne czasy w sekundach używane przed odebraniem ustawień strefy.'),{class:'field-help'})),
     presetRows,box('row',button(t('Dodaj czas'), () => { appendPreset().focus();update() }))))
-  const demoHelp = el('p',t('Demo działa na danych przykładowych. Karta na dashboardzie wymaga jednorazowego włączenia integracji w configuration.yaml i restartu Home Assistanta.'),{class:'muted'})
+  const demoHelp = el('p',t('Demo działa na danych przykładowych. Karty wymagają integracji Automatic Lights dodanej w Urządzenia i usługi.'),{class:'muted'})
   demoHelp.append(' ',el('a',t('Instrukcja uruchomienia karty'),{href:'#card-setup'}))
   builder.append(invalid,pre,box('row',copy,toggle),demoHelp,preview)
   update()
@@ -1446,7 +1446,8 @@ function renderCards() {
   const resourceYaml = resources => resources.map(url => '- url: ' + url + '\n  type: module').join('\n')
   const {pre:resources,copy:copyResources} = yamlOutput(resourceYaml(
     ['automatic-lights.js','automatic-light-zone.js','automatic-lights-simulation.js'].map(file => '/local/automatic-lights-app/' + file)))
-  function showCardStatus({state, resources: urls}) {
+  const resourceStatus = el('p',t('Zasoby kart zostaną zarejestrowane automatycznie podczas instalacji.'),{role:'status',class:'muted'})
+  function showCardStatus({state, resources: urls, registration}) {
     installation.textContent = t({
       current:'Zainstalowane pliki kart są aktualne.',
       outdated:'Zainstalowane pliki kart są nieaktualne lub niekompletne.',
@@ -1456,6 +1457,17 @@ function renderCards() {
     install.textContent = t(state === 'outdated' ? 'Zaktualizuj karty' :
       state === 'current' ? 'Zainstaluj ponownie' : 'Zainstaluj karty i integrację')
     resources.textContent = resourceYaml(urls)
+    if (registration) {
+      resourceStatus.textContent = t({
+        registered:'Zasoby kart zarejestrowano automatycznie. Odśwież otwarty dashboard.',
+        yaml:'Zasoby są zarządzane w YAML. Dodaj poniższe adresy ręcznie.',
+        duplicates:'Znaleziono powtórzone zasoby Automatic Lights. Sprawdź je w ustawieniach dashboardów.',
+        unavailable:'Automatyczna rejestracja zasobów jest niedostępna. Użyj instrukcji ręcznej.',
+        error:'Nie udało się zarejestrować zasobów. Sprawdź połączenie i ponów instalację lub użyj instrukcji ręcznej.',
+      }[registration.state])
+      resourceStatus.classList.toggle('error',registration.state !== 'registered')
+      resourceFallback.open = registration.state !== 'registered'
+    }
   }
   const install = button(t('Zainstaluj karty i integrację'), async () => {
     install.disabled = true
@@ -1510,40 +1522,27 @@ function renderCards() {
     const {pre,copy} = yamlOutput(code)
     return box('block',el('h3',title),pre,copy)
   }
-  const integrationYaml = yaml(t('Włącz integrację w Home Assistant'),'automatic_lights:')
-  const configStatus = el('p',t('Sprawdzanie configuration.yaml…'),{role:'status',class:'muted'})
-  function showIntegrationConfig({configured, changed}) {
-    configStatus.classList.remove('error')
-    configStatus.textContent = t(changed ? 'Dopisano wpis z komentarzem. Zrestartuj Home Assistant, aby włączyć integrację.' :
-      configured ? 'Wpis jest już w configuration.yaml. Jeśli został właśnie dodany, zrestartuj Home Assistant.' :
-        'W configuration.yaml brakuje wpisu Automatic Lights.')
-    addIntegration.disabled = configured
-  }
-  const addIntegration = button(t('Dopisz do configuration.yaml'), async () => {
-    addIntegration.disabled = true
-    try {showIntegrationConfig(await request('cards/integration-config','POST',{}))}
-    catch (error) {
-      configStatus.classList.add('error')
-      configStatus.textContent = t(error.message)
-      addIntegration.disabled = false
-    }
+  const addIntegration = button(t('Otwórz integracje Home Assistant'), () => {
+    // Navigate the HA frontend, not this ingress iframe. No internal storage writes.
+    window.top.location.href = '/config/integrations'
   },'primary')
-  addIntegration.disabled = true
-  request('cards/integration-config').then(showIntegrationConfig).catch(() => {
-    configStatus.classList.add('error')
-    configStatus.textContent = t('Nie udało się sprawdzić configuration.yaml. Możesz dodać wpis ręcznie.')
-  })
-  integrationYaml.querySelector('h3').after(el('p',t('Dopisz wpis przyciskiem lub skopiuj go do głównego poziomu configuration.yaml. Po dodaniu zrestartuj Home Assistant. Integracja udostępnia dane stref kartom administratorów przez WebSocket.')),configStatus,box('row',addIntegration))
+  const integrationSetup = box('block',el('h3',t('Włącz integrację w Home Assistant')),
+    el('p',t('Po zainstalowaniu plików zrestartuj Home Assistant jeden raz. W Ustawienia → Urządzenia i usługi potwierdź wykrytą integrację Automatic Lights. Nie trzeba edytować configuration.yaml.')),
+    el('p',t('Jeśli integracja nie została wykryta, wybierz Dodaj integrację i wyszukaj Automatic Lights. Istniejąca konfiguracja YAML zostanie zaimportowana automatycznie.')),
+    box('row',addIntegration))
   const setup = el('section',null,{id:'card-setup','aria-label':t('Instrukcja uruchomienia karty')})
   const steps = el('ol',null,{class:'card-setup'})
   const installStep = el('li')
   installStep.append(box('block',el('h3',t('Skopiuj pliki kart i integracji')),box('row',install,refreshStatus),installation))
   const integrationStep = el('li')
-  integrationStep.append(integrationYaml)
+  integrationStep.append(integrationSetup)
   const resourcesStep = el('li')
-  resourcesStep.append(box('block',el('h3',t('Dodaj zasoby dashboardu')),
+  const resourceFallback = el('details')
+  resourceFallback.append(el('summary',t('Ręczna konfiguracja zasobów')),
     el('p',t('W ustawieniach zasobów dashboardu dodaj podane adresy jako moduły JavaScript. Następnie dodaj kartę z YAML-u wygenerowanego poniżej.')),
-    resources,copyResources,el('p',t('Po aktualizacji podmień adresy istniejących zasobów na powyższe i odśwież dashboard.'),{class:'muted'})))
+    resources,copyResources,el('p',t('Po aktualizacji podmień adresy istniejących zasobów na powyższe i odśwież dashboard.'),{class:'muted'}))
+  resourcesStep.append(box('block',el('h3',t('Dodaj zasoby dashboardu')),
+    resourceStatus,resourceFallback))
   steps.append(installStep,integrationStep,resourcesStep)
   setup.append(steps)
   panel.append(setup,

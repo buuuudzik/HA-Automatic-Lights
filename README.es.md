@@ -56,8 +56,8 @@ Una entidad de ausencia opcional permite esperar a que la casa esté vacía, por
 ## Tarjetas para el panel de Home Assistant
 
 1. En **Widgets**, instala los archivos de las tarjetas y la integración.
-2. Pulsa **Añadir a configuration.yaml** o escribe `automatic_lights:` en el nivel principal del archivo. Reinicia Home Assistant. Esta configuración inicial pone los datos de las zonas a disposición de las tarjetas de administradores mediante WebSocket.
-3. Añade las URL indicadas de **Recursos** como módulos JavaScript. Después, pega el YAML generado por el panel o usa uno de los ejemplos siguientes.
+2. Reinicia Home Assistant una vez después de instalar los archivos. En **Ajustes → Dispositivos y servicios**, confirma la integración **Automatic Lights** descubierta. Como alternativa, usa **Añadir integración → Automatic Lights**. No se necesitan YAML ni credenciales. La configuración YAML existente se importa automáticamente; después puedes eliminar manualmente la entrada antigua. El acceso sigue limitado a administradores.
+3. El instalador registra automáticamente los tres módulos JavaScript y actualiza sus URL con versión sin duplicarlos. Actualiza el panel y pega el YAML de la tarjeta generado o un ejemplo siguiente. Para recursos gestionados en YAML o errores de registro, usa **Configuración manual de recursos**. No se modifica la distribución del panel.
 
 La **tarjeta de simulación de presencia** muestra el estado, el día de origen y el próximo cambio. Los administradores pueden activar y desactivar la simulación. Tras actualizar, vuelve a instalar los archivos de las tarjetas y de la integración y reinicia Home Assistant.
 
@@ -81,7 +81,7 @@ type: custom:automatic-light-zone
 zone_id: zone.przedpokoj
 ```
 
-El complemento actualiza los archivos instalados de las tarjetas al arrancar. En el panel puedes comprobar la versión o reinstalarlos. Si el panel de Home Assistant sigue cargando archivos anteriores, sustituye las URL de los recursos por las direcciones con versión que muestra el complemento y vuelve a cargar el panel.
+El complemento actualiza los archivos de las tarjetas al arrancar. Tras actualizar, reinstálalos desde el panel para actualizar automáticamente las URL y recarga el panel. Si falla el registro, comprueba la conexión y repite la instalación o sigue las instrucciones manuales.
 
 ## Archivos de ejemplo y desarrollo local
 
