@@ -266,3 +266,6 @@ select.studio-select:disabled { opacity:.55; cursor:default; }
 }
 .coffee-link:hover { background: #ffd35c; }
 .coffee-link:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+.about-panel { margin-block-start: 1rem; padding-block-start: .85rem; border-top: 1px solid var(--line); }
+.about-panel > p { margin-block: .35rem; }
