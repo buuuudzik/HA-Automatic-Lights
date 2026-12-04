@@ -94,7 +94,7 @@ async function save(config, enabled = saved.enabled) {
     feedback(t('Zapisano konfigurację.'))
     return true
   } catch (error) {
-    feedback(error.message, true)
+    feedback(t(error.message), true)
     return false
   } finally { busy = false }
 }
@@ -226,7 +226,7 @@ function renderLive() {
     overview.replaceChildren(pill(saved.enabled ? t('Automatyka aktywna') : t('Automatyka wstrzymana'), saved.enabled ? 'green' : 'warm'),
       pill(saved.config.zones.length + t(' · strefy')), pill((active ?? '—') + t(' · obecność')),
       pill((live?.summary ? lights.size : '—') + t(' · włączone lampy')))
-    if (live?.lastActionError) overview.append(pill(t('Błąd: ') + live.lastActionError.message, 'warm'))
+    if (live?.lastActionError) overview.append(pill(t('Błąd: ') + t(live.lastActionError.message), 'warm'))
   }
   refreshGlobalControl?.()
   refreshZoneControls?.()
@@ -253,7 +253,7 @@ function renderLive() {
   }
   const expanded = new Set([...report.querySelectorAll('details[open]')].map(node => node.dataset.group))
   const summary = box('row', pill(t(zoneStatus[zone.status] ?? zone.status), zone.presence.active ? 'green' : ''),
-    el('span', decisionLabel(zone.code, zone.reason ?? ''), {title:zone.reason ?? ''}))
+    el('span', decisionLabel(zone.code, zone.reason ?? ''), {title:decisionLabel(zone.code, zone.reason ?? '')}))
   const hold = block(t('Podtrzymanie po obecności'), null, null, '◴')
   hold.querySelector('p').replaceChildren(countdown(zone.presence.holdUntil))
   const command = zone.lastCommand
@@ -616,7 +616,7 @@ function zoneLogView(id) {
       const row = el('li')
       const detail = entry.outputs?.map(([id,state]) => id + ': ' + (state ?? '—')).join(' · ')
       row.append(box('row',el('time',stamp(entry.at),{datetime:entry.at}),pill(labels[entry.kind])),
-        el('p',decisionLabel(entry.code, entry.message), {title:entry.message}),
+        el('p',decisionLabel(entry.code, entry.message), {title:decisionLabel(entry.code, entry.message)}),
         el('small',[entry.entity,detail].filter(Boolean).join(' · ')))
       return row
     }))
