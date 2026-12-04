@@ -1,3 +1,4 @@
+import {cardLanguage, cardText, cardDecision} from './card-locale.mjs';
 import {
   LitElement,
   html,
@@ -22,7 +23,7 @@ function finite(value) {
 function entityId(value, key, required = false) {
   if (value === undefined && !required) return undefined;
   if (typeof value !== "string" || !/^[a-z0-9_]+\.[a-z0-9_]+$/i.test(value)) {
-    throw new Error(`${key} musi być prawidłowym identyfikatorem encji.`);
+    throw new Error(cardText("{0} musi być prawidłowym identyfikatorem encji.", hass, [key]));
   }
   return value;
 }
@@ -35,12 +36,12 @@ function durationValue(value) {
   return null;
 }
 
-function formatDuration(seconds) {
-  if (!finite(seconds) || seconds < 0) return "Nieznany czas";
-  if (seconds === 0) return "Wyłączone";
+function formatDuration(seconds, hass) {
+  if (!finite(seconds) || seconds < 0) return cardText("Nieznany czas", hass);
+  if (seconds === 0) return cardText("Wyłączone", hass);
   if (seconds < 60) return `${Number(seconds.toFixed(1))} s`;
   if (seconds < 3600) return `${Number((seconds / 60).toFixed(1))} min`;
-  return `${Number((seconds / 3600).toFixed(1))} godz.`;
+  return `${Number((seconds / 3600).toFixed(1))} ${cardText("godz.", hass)}`;
 }
 
 function clampByte(value) {
@@ -118,12 +119,14 @@ function hexToRgb(value) {
 function serviceDomain(id, allowed, key) {
   const domain = id?.split(".")[0];
   if (!allowed.includes(domain)) {
-    throw new Error(`${key} musi należeć do domeny: ${allowed.join(" lub ")}.`);
+    throw new Error(cardText("{0} musi należeć do domeny: {1}.", hass, [key, allowed.join(" lub ")]));
   }
   return domain;
 }
 
 class AutomaticLightZone extends LitElement {
+  text(key, values) { return cardText(key, this.hass, values); }
+
   static get properties() {
     return {
       hass: {},
@@ -146,12 +149,12 @@ class AutomaticLightZone extends LitElement {
   }
 
   setConfig(config) {
-    if (!isObject(config)) throw new Error("Konfiguracja automatic-light-zone musi być obiektem.");
+    if (!isObject(config)) throw new Error(this.text("Konfiguracja automatic-light-zone musi być obiektem."));
     if (config.zone_id !== undefined && (typeof config.zone_id !== "string" || !config.zone_id.trim())) {
-      throw new Error("zone_id musi być niepustym identyfikatorem strefy.");
+      throw new Error(this.text("zone_id musi być niepustym identyfikatorem strefy."));
     }
     if (config.max_height !== undefined && (!finite(config.max_height) || config.max_height < 1)) {
-      throw new Error("max_height musi być dodatnią wysokością w pikselach (co najmniej 1).");
+      throw new Error(this.text("max_height musi być dodatnią wysokością w pikselach (co najmniej 1)."));
     }
     const lightEntity = entityId(config.light_entity, "light_entity");
     const durationEntity = entityId(config.duration_entity, "duration_entity");
@@ -161,22 +164,22 @@ class AutomaticLightZone extends LitElement {
     const doorEntity = entityId(config.door_entity, "door_entity");
     const doorOpenState = config.door_open_state ?? "on";
     if (!["on", "off"].includes(doorOpenState)) {
-      throw new Error("door_open_state musi mieć wartość on lub off.");
+      throw new Error(this.text("door_open_state musi mieć wartość on lub off."));
     }
     const sunEntity = entityId(config.sun_entity, "sun_entity");
     const sunAzimuthThreshold = config.sun_azimuth_threshold ?? 0;
     if (!finite(sunAzimuthThreshold)) {
-      throw new Error("sun_azimuth_threshold musi być liczbą.");
+      throw new Error(this.text("sun_azimuth_threshold musi być liczbą."));
     }
     const presets = config.duration_presets ?? [];
     if (!Array.isArray(presets) || !presets.every((preset) =>
       isObject(preset) && durationValue(preset.value) !== null &&
       (preset.label === undefined || typeof preset.label === "string"))) {
-      throw new Error("duration_presets musi być listą wartości sekundowych z opcjonalną etykietą.");
+      throw new Error(this.text("duration_presets musi być listą wartości sekundowych z opcjonalną etykietą."));
     }
     for (const [key, value] of [["icon", config.icon], ["icon_on", config.icon_on], ["icon_off", config.icon_off]]) {
       if (value !== undefined && (typeof value !== "string" || !value.trim())) {
-        throw new Error(`${key} musi być niepustym identyfikatorem ikony.`);
+        throw new Error(this.text("{0} musi być niepustym identyfikatorem ikony.", [key]));
       }
     }
     if (durationEntity) serviceDomain(durationEntity, ["input_number", "number"], "duration_entity");
@@ -247,9 +250,9 @@ class AutomaticLightZone extends LitElement {
 
   renderDiagnostics(zone) {
     if (!zone) {
-      const error = this.diagnosticsFeed.error;
+      const error = this.text(this.diagnosticsFeed.error);
       return error || this.config.zone_id ? html`<p role="status">${error ||
-        (this.diagnosticsFeed.summary ? "Brak danych automatyki strefy." : "Oczekiwanie na dane Automatic Lights…")}</p>` : "";
+        (this.diagnosticsFeed.summary ? this.text("Brak danych automatyki strefy.") : this.text("Oczekiwanie na dane Automatic Lights…"))}</p>` : "";
     }
     const outputs = Array.isArray(zone.outputs) ? zone.outputs.filter(isObject) :
       zone.outputDetails || zone.output ? [{
@@ -262,26 +265,26 @@ class AutomaticLightZone extends LitElement {
     const remaining = Math.max(0, Math.ceil((deadline - now) / 1000));
     const date = (value) => {
       const time = typeof value === "number" ? value : Date.parse(value);
-      return Number.isFinite(time) ? new Date(time).toLocaleString("pl-PL", {
+      return Number.isFinite(time) ? new Date(time).toLocaleString(cardLanguage(this.hass), {
         timeZone: this.hass?.config?.time_zone,
-      }) : "Brak danych";
+      }) : this.text("Brak danych");
     };
     return html`<details class="zone-diagnostics">
-      <summary>Automatyka strefy: ${zone.automationEnabled === true ? "aktywna" :
-        zone.automationEnabled === false ? "nieaktywna" : "brak danych"}</summary>
-      <p>${zone.evaluatedThisEvent === true ? "Decyzja w opublikowanym odczycie" : "Ostatnia decyzja"}:
-        ${zone.at ? date(zone.at) : "jeszcze nie oceniono"} · ${zone.reason || zone.code || "Brak uzasadnienia"}</p>
+      <summary>${this.text("Automatyka strefy:")} ${zone.automationEnabled === true ? this.text("aktywna") :
+        zone.automationEnabled === false ? this.text("nieaktywna") : this.text("brak danych")}</summary>
+      <p>${zone.evaluatedThisEvent === true ? this.text("Decyzja w opublikowanym odczycie") : this.text("Ostatnia decyzja")}:
+        ${zone.at ? date(zone.at) : this.text("jeszcze nie oceniono")} · ${cardDecision(zone.code, zone.reason, this.hass) || zone.code || this.text("Brak uzasadnienia")}</p>
       ${typeof zone.shouldBeOn === "boolean" ?
-        html`<p>Intencja przed blokadami: ${zone.shouldBeOn ? "włącz" : "wyłącz"}</p>` : ""}
-      ${zone.guards?.sunBlocksSwitchOn === true ? html`<p>Słońce blokuje włączenie.</p>` : ""}
-      ${presence?.active === true ? html`<p>Aktywna obecność · brak stałego terminu zgaszenia</p>` :
-        Number.isFinite(deadline) ? html`<p>Pozostałe podtrzymanie: ${remaining} s</p>` : ""}
+        html`<p>${this.text("Intencja przed blokadami:")} ${zone.shouldBeOn ? this.text("włącz") : this.text("wyłącz")}</p>` : ""}
+      ${zone.guards?.sunBlocksSwitchOn === true ? html`<p>${this.text("Słońce blokuje włączenie.")}</p>` : ""}
+      ${presence?.active === true ? html`<p>${this.text("Aktywna obecność · brak stałego terminu zgaszenia")}</p>` :
+        Number.isFinite(deadline) ? html`<p>${this.text("Pozostałe podtrzymanie:")} ${remaining} s</p>` : ""}
       ${presence?.source === "zone" && Array.isArray(presence.sourceIds) ?
-        html`<p>Obecność ze stref: ${presence.sourceIds.join(", ")}</p>` : ""}
+        html`<p>${this.text("Obecność ze stref:")} ${presence.sourceIds.join(", ")}</p>` : ""}
       ${Array.isArray(zone.presenceFromZones) && zone.presenceFromZones.length ?
-        html`<p>Skonfigurowane źródła obecności: ${zone.presenceFromZones.join(", ")}</p>` : ""}
-      ${zone.detectorPresence ? html`<p>Surowa obecność czujek:
-        ${zone.detectorPresence.known !== true ? "nieznana" : zone.detectorPresence.active === true ? "aktywna" : "nieaktywna"}
+        html`<p>${this.text("Skonfigurowane źródła obecności:")} ${zone.presenceFromZones.join(", ")}</p>` : ""}
+      ${zone.detectorPresence ? html`<p>${this.text("Surowa obecność czujek:")}
+        ${zone.detectorPresence.known !== true ? this.text("nieznana") : zone.detectorPresence.active === true ? this.text("aktywna") : this.text("nieaktywna")}
         · ${date(zone.detectorPresence.lastPresenceAt)}</p>` : ""}
       ${outputs.map((output) => {
         const command = output.lastCommand;
@@ -290,24 +293,24 @@ class AutomaticLightZone extends LitElement {
         const confirmation = command?.confirmation ?? (Number.isFinite(Date.parse(command?.confirmedAt)) ?
           "confirmed" : !Number.isFinite(commandAt) ? null : now - commandAt > 30000 ? "expired" : "pending");
         return html`<div>
-          <strong>${output.name || output.id}</strong> · ${output.state ?? "brak odczytu"}
+          <strong>${output.name || output.id}</strong> · ${output.state ?? this.text("brak odczytu")}
           ${output.availability && output.availability !== "available" ? html` · ${{
-            missing: "brak encji", unknown: "stan nieznany", unavailable: "encja niedostępna",
+            missing: this.text("brak encji"), unknown: this.text("stan nieznany"), unavailable: this.text("encja niedostępna"),
           }[output.availability] || output.availability}` : ""}
-          ${output.outputMode === "only_on" ? " · Tylko włączanie" : output.outputMode === "only_off" ? " · Tylko gaszenie" : ""}
-          ${output.turnOffWhen != null ? html`<p>Warunek gaszenia: ${JSON.stringify(output.turnOffWhen)}</p>` : ""}
-          ${command ? html`<p>Ostatnie zlecenie automatu: ${command.command === "on" ? "włącz" :
-            command.command === "off" ? "wyłącz" : command.command} · ${date(command.at)} · ${{
-            confirmed: "potwierdzono zdarzeniem wyjścia", pending: "oczekuje na potwierdzenie",
-            expired: "brak potwierdzenia w oknie 30 s",
-          }[confirmation] || "nieznany status potwierdzenia"} · ${command.reason || "brak uzasadnienia"}</p>` : ""}
-          ${change ? html`<p>${change.source === "external" ? "Zmiana zewnętrzna" :
-            change.source === "script" ? "Zmiana skorelowana z komendą automatu" : "Zmiana o nieznanym źródle"}
-            · ${change.oldState ?? "brak"} → ${change.newState ?? "brak"} · ${date(change.at)}</p>` : ""}
-          ${output.colorControl ? html`<p>Ostatnia wysłana jasność: ${output.colorControl.lastSentBrightness ?? "brak danych"}
+          ${output.outputMode === "only_on" ? this.text(" · Tylko włączanie") : output.outputMode === "only_off" ? this.text(" · Tylko gaszenie") : ""}
+          ${output.turnOffWhen != null ? html`<p>${this.text("Warunek gaszenia:")} ${JSON.stringify(output.turnOffWhen)}</p>` : ""}
+          ${command ? html`<p>${this.text("Ostatnie zlecenie automatu:")} ${command.command === "on" ? this.text("włącz") :
+            command.command === "off" ? this.text("wyłącz") : command.command} · ${date(command.at)} · ${{
+            confirmed: this.text("potwierdzono zdarzeniem wyjścia"), pending: this.text("oczekuje na potwierdzenie"),
+            expired: this.text("brak potwierdzenia w oknie 30 s"),
+          }[confirmation] || this.text("nieznany status potwierdzenia")} · ${cardDecision(command.code, command.reason, this.hass) || this.text("brak uzasadnienia")}</p>` : ""}
+          ${change ? html`<p>${change.source === "external" ? this.text("Zmiana zewnętrzna") :
+            change.source === "script" ? this.text("Zmiana skorelowana z komendą automatu") : this.text("Zmiana o nieznanym źródle")}
+            · ${change.oldState ?? this.text("brak")} → ${change.newState ?? this.text("brak")} · ${date(change.at)}</p>` : ""}
+          ${output.colorControl ? html`<p>${this.text("Ostatnia wysłana jasność:")} ${output.colorControl.lastSentBrightness ?? this.text("brak danych")}
             · ${date(output.colorControl.lastSentAt)}
-            ${output.colorControl.manuallyOverridden === true ? html` · Aktywna ręczna korekta jasności
-              · Próg ochrony: ${output.colorControl.overrideThresholdBrightness ?? "brak danych"}` : ""}</p>` : ""}
+            ${output.colorControl.manuallyOverridden === true ? html` · ${this.text("Aktywna ręczna korekta jasności")}
+              · ${this.text("Próg ochrony:")} ${output.colorControl.overrideThresholdBrightness ?? this.text("brak danych")}` : ""}</p>` : ""}
         </div>`;
       })}
     </details>`;
@@ -320,7 +323,7 @@ class AutomaticLightZone extends LitElement {
     try {
       await action();
     } catch (error) {
-      this.error = `Nie udało się wykonać polecenia: ${error.message || error}`;
+      this.error = this.text("Nie udało się wykonać polecenia: {0}", [error.message || error]);
     } finally {
       this.busy = false;
     }
@@ -375,7 +378,7 @@ class AutomaticLightZone extends LitElement {
     const id = this.lightId();
     const light = this.hass?.states?.[id];
     if (!light || !["on", "off"].includes(light.state)) {
-      this.error = "Nie można przełączyć światła: jego stan jest niedostępny.";
+      this.error = this.text("Nie można przełączyć światła: jego stan jest niedostępny.");
       this.requestUpdate();
       return;
     }
@@ -392,14 +395,14 @@ class AutomaticLightZone extends LitElement {
         await this.hass.callService(id.split(".")[0], action, {entity_id:id});
       }));
       const errors = ids.filter((id,index) => results[index].status === "rejected");
-      if (errors.length) throw new Error("Nie udało się przełączyć: " + errors.join(", "));
+      if (errors.length) throw new Error(this.text("Nie udało się przełączyć: ") + errors.join(", "));
     });
   }
 
   async setColor(value) {
     const rgb = hexToRgb(value);
     if (!rgb) {
-      this.error = "Nieprawidłowy kolor RGB.";
+      this.error = this.text("Nieprawidłowy kolor RGB.");
       this.requestUpdate();
       return;
     }
@@ -407,7 +410,7 @@ class AutomaticLightZone extends LitElement {
     const domain = serviceDomain(id, ["light"], "color_entity");
     const colorState = this.hass?.states?.[id];
     if (!supportsRgb(colorState)) {
-      this.error = "Podłączona encja nie zgłasza obsługi koloru RGB.";
+      this.error = this.text("Podłączona encja nie zgłasza obsługi koloru RGB.");
       this.requestUpdate();
       return;
     }
@@ -421,14 +424,14 @@ class AutomaticLightZone extends LitElement {
   async setBrightness(value) {
     const brightness = Number(value);
     if (!Number.isInteger(brightness) || brightness < 0 || brightness > 255) {
-      this.error = "Jasność musi być liczbą całkowitą od 0 do 255.";
+      this.error = this.text("Jasność musi być liczbą całkowitą od 0 do 255.");
       this.requestUpdate();
       return;
     }
     const id = this.colorId();
     const colorState = this.hass?.states?.[id];
     if (!supportsBrightness(colorState)) {
-      this.error = "Podłączona encja nie zgłasza obsługi jasności.";
+      this.error = this.text("Podłączona encja nie zgłasza obsługi jasności.");
       this.requestUpdate();
       return;
     }
@@ -443,13 +446,13 @@ class AutomaticLightZone extends LitElement {
     const domain = serviceDomain(id, ["light"], "color_entity");
     const range = colorTemperatureRange(this.hass?.states?.[id]);
     if (!range) {
-      this.error = "Podłączona encja nie zgłasza prawidłowego zakresu temperatury bieli.";
+      this.error = this.text("Podłączona encja nie zgłasza prawidłowego zakresu temperatury bieli.");
       this.requestUpdate();
       return;
     }
     const kelvin = Number(value);
     if (!Number.isInteger(kelvin) || kelvin < range.min || kelvin > range.max) {
-      this.error = `Temperatura bieli musi być liczbą całkowitą od ${range.min} do ${range.max} K.`;
+      this.error = this.text("Temperatura bieli musi być liczbą całkowitą od {0} do {1} K.", [range.min, range.max]);
       this.requestUpdate();
       return;
     }
@@ -466,18 +469,18 @@ class AutomaticLightZone extends LitElement {
       const outputs = Array.isArray(zone.outputs) ? zone.outputs.flatMap(output => [output?.name, output?.id]) : [];
       return [zone.name, zone.id, ...outputs].some(value => typeof value === "string" && value.toLocaleLowerCase("pl").includes(query));
     });
-    const title = this.config.title ?? "Strefy oświetlenia";
+    const title = (this.config.title ?? this.text("Automatyczne światła")) ?? this.text("Strefy oświetlenia");
     const limit = this.config.max_height;
     return html`<ha-card>
       <div class="card zone-list-card">
         <h2>${title}</h2>
         ${zones?.length ? html`<label class="zone-search">
-          <span>Szukaj strefy</span>
-          <input type="search" .value=${this.zoneQuery} placeholder="Nazwa strefy lub lampy"
+          <span>${this.text("Szukaj strefy")}</span>
+          <input type="search" .value=${this.zoneQuery} placeholder=${this.text("Nazwa strefy lub lampy")}
             @input=${event => { this.zoneQuery = event.target.value; }}>
         </label>` : nothing}
         ${visible?.length ? html`
-          <div class="zone-stack" role="region" aria-label="Lista stref"
+          <div class="zone-stack" role="region" aria-label=${this.text("Lista stref")}
             tabindex=${limit ? "0" : nothing}
             style=${limit ? `--zone-stack-height: ${limit}px` : nothing}>
             ${repeat(visible, zone => zone.id, zone => html`
@@ -485,8 +488,8 @@ class AutomaticLightZone extends LitElement {
                 .config=${{ ...this.config, title:null, zone_id:zone.id }}>
               </automatic-light-zone>`)}
           </div>` : html`<p class="zone-list-status" role="status">${zones
-            ? zones.length ? "Brak stref pasujących do wyszukiwania." : "Brak skonfigurowanych stref."
-            : this.diagnosticsFeed.error || "Oczekiwanie na dane Automatic Lights…"}</p>`}
+            ? zones.length ? this.text("Brak stref pasujących do wyszukiwania.") : this.text("Brak skonfigurowanych stref.")
+            : this.text(this.diagnosticsFeed.error) || this.text("Oczekiwanie na dane Automatic Lights…")}</p>`}
       </div>
     </ha-card>`;
   }
@@ -524,8 +527,8 @@ class AutomaticLightZone extends LitElement {
     const isOn = light?.state === "on";
     const lightKnown = Boolean(light) && ["on", "off"].includes(light.state);
     const lightWarning = !lightIds.length
-      ? zone && "Do tej strefy nie przypisano żadnej lampy. Nie ma czym sterować."
-      : !lightIds.some(id => ["on", "off"].includes(states[id]?.state)) && "Żadna z przypisanych lamp nie jest dostępna do sterowania.";
+      ? zone && this.text("Do tej strefy nie przypisano żadnej lampy. Nie ma czym sterować.")
+      : !lightIds.some(id => ["on", "off"].includes(states[id]?.state)) && this.text("Żadna z przypisanych lamp nie jest dostępna do sterowania.");
     const disabledKnown = controls ? typeof controls.disabled === "boolean" : Boolean(disabled) && ["on", "off"].includes(disabled.state);
     const automationEnabled = disabledKnown ? controls ? !controls.disabled : disabled.state !== "on" : null;
     const doorKnown = Boolean(door) && ["on", "off"].includes(door.state);
@@ -537,7 +540,7 @@ class AutomaticLightZone extends LitElement {
       ? null
       : sunAzimuth < this.config.sun_azimuth_threshold;
     const currentDuration = controls ? controls.seconds : duration ? durationValue(duration.state) : null;
-    const timeLabel = seconds => seconds === 0 && disabledId ? "Bez podtrzymania" : formatDuration(seconds);
+    const timeLabel = seconds => seconds === 0 && disabledId ? this.text("Bez podtrzymania") : formatDuration(seconds, this.hass);
     const color = isOn ? colorHex(colorState) : null;
     const rgbSupported = colorId?.startsWith("light.") && supportsRgb(colorState);
     const temperatureRange = colorId?.startsWith("light.")
@@ -566,21 +569,21 @@ class AutomaticLightZone extends LitElement {
         <div class=${`main-row ${rowLayout}`}>
           <header class="heading">
           ${lightId ? html`<button type="button" class=${`light-icon ${iconStyle}`} style=${color ? `--light-color: ${color}` : ""}
-            aria-label=${lightKnown ? isOn ? "Wyłącz światło" : "Włącz światło" : "Nie można przełączyć światła: stan nieznany"}
-            title=${lightKnown ? isOn ? "Wyłącz światło" : "Włącz światło" : "Stan światła niedostępny"}
+            aria-label=${lightKnown ? isOn ? this.text("Wyłącz światło") : this.text("Włącz światło") : this.text("Nie można przełączyć światła: stan nieznany")}
+            title=${lightKnown ? isOn ? this.text("Wyłącz światło") : this.text("Włącz światło") : this.text("Stan światła niedostępny")}
             ?disabled=${this.busy || !lightKnown} @click=${() => this.toggleLight()}>
             <ha-icon icon=${finalIcon}></ha-icon>
           </button>` : nothing}
           ${rgbSupported || temperatureRange ? html`
-            <button type="button" class="color-trigger" aria-label="Edytuj kolor światła i biel"
-              title="Edytuj kolor światła i biel" aria-expanded=${String(this.colorEditorOpen)}
+            <button type="button" class="color-trigger" aria-label=${this.text("Edytuj kolor światła i biel")}
+              title=${this.text("Edytuj kolor światła i biel")} aria-expanded=${String(this.colorEditorOpen)}
               ?disabled=${this.busy} @click=${() => { this.colorEditorOpen = !this.colorEditorOpen; }}>
               <span class="rainbow-circle"></span>
             </button>` : ""}
           <div class="title-group">
-            <h2>${this.config.title ?? zone?.name ?? "Światło"}</h2>
+            <h2>${(this.config.title ?? this.text("Automatyczne światła")) ?? zone?.name ?? this.text("Światło")}</h2>
             <span class=${`light-state ${iconStyle}`}>
-              ${lightKnown ? isOn ? "Włączone" : "Wyłączone" : lightId ? "Stan niedostępny" : zone ? "Brak lamp" : nothing}
+              ${lightKnown ? isOn ? this.text("Włączone") : this.text("Wyłączone") : lightId ? this.text("Stan niedostępny") : zone ? this.text("Brak lamp") : nothing}
             </span>
           </div>
           ${doorId ? html`
@@ -588,25 +591,25 @@ class AutomaticLightZone extends LitElement {
               doorOpen === true ? "door-open" : doorOpen === false ? "door-closed" : "door-unknown"
             }`}
               role="status"
-              aria-label=${doorOpen === true ? "Drzwi otwarte" :
-                doorOpen === false ? "Drzwi zamknięte" : "Stan drzwi niedostępny"}
-              title=${`${doorId}: ${doorOpen === true ? "otwarte" :
-                doorOpen === false ? "zamknięte" : "stan niedostępny"}`}>
+              aria-label=${doorOpen === true ? this.text("Drzwi otwarte") :
+                doorOpen === false ? this.text("Drzwi zamknięte") : this.text("Stan drzwi niedostępny")}
+              title=${`${doorId}: ${doorOpen === true ? this.text("otwarte") :
+                doorOpen === false ? this.text("zamknięte") : this.text("stan niedostępny")}`}>
               <ha-icon icon=${doorOpen === true ? "mdi:door-open" :
                 doorOpen === false ? "mdi:door-closed" : "mdi:alert-circle-outline"}></ha-icon>
-              <span>${doorOpen === true ? "Otwarte" : doorOpen === false ? "Zamknięte" : "Nieznane"}</span>
+              <span>${doorOpen === true ? this.text("Otwarte") : doorOpen === false ? this.text("Zamknięte") : this.text("Nieznane")}</span>
             </span>` : ""}
-          ${color ? html`<span class="color-swatch" style=${`--light-color: ${color}`} title=${`Kolor światła: ${color}`}></span>` : ""}
+          ${color ? html`<span class="color-swatch" style=${`--light-color: ${color}`} title=${this.text("Kolor światła: {0}", [color])}></span>` : ""}
         </header>
         ${hasAutomationControl ? html`
           <section class="automation-control">
             ${sunId ? html`
               <span class=${`sun-condition ${sunConditionMet === true ? "sun-hidden" : "sun-warning"}`}
                 role="status" aria-hidden=${String(sunConditionMet === true)}
-                title=${zone ? (sunConditionMet === null ? "Brak danych o blokadzie słońca" :
-                  sunConditionMet ? "Słońce nie blokuje włączenia" : "Słońce blokuje włączenie") : sunAzimuth === null
-                  ? `Brak wartości azimuth w ${sunId}`
-                  : `Azymut ${sunAzimuth}°; warunek: poniżej ${this.config.sun_azimuth_threshold}°`}>
+                title=${zone ? (sunConditionMet === null ? this.text("Brak danych o blokadzie słońca") :
+                  sunConditionMet ? this.text("Słońce nie blokuje włączenia") : this.text("Słońce blokuje włączenie")) : sunAzimuth === null
+                  ? this.text("Brak wartości azimuth w {0}", [sunId])
+                  : this.text("Azymut {0}°; warunek: poniżej {1}°", [sunAzimuth, this.config.sun_azimuth_threshold])}>
                 <ha-icon icon="mdi:weather-sunny-alert"></ha-icon>
               </span>` : ""}
             ${hasDisabled ? html`<button type="button" class=${`automation-toggle ${
@@ -614,29 +617,29 @@ class AutomaticLightZone extends LitElement {
                 automationEnabled === false ? "automation-disabled" : "automation-unknown"
             }`}
               ?disabled=${this.busy || !disabledKnown}
-              title=${automationEnabled === true ? "Wyłącz automat dla tej strefy" :
-                automationEnabled === false ? "Włącz automat dla tej strefy" : "Stan automatyki niedostępny"}
-              aria-label=${automationEnabled === true ? "Automatyka włączona; wyłącz automat dla tej strefy" :
-                automationEnabled === false ? "Automatyka wyłączona; włącz automat dla tej strefy" :
-                  "Stan automatyki niedostępny"}
+              title=${automationEnabled === true ? this.text("Wyłącz automat dla tej strefy") :
+                automationEnabled === false ? this.text("Włącz automat dla tej strefy") : this.text("Stan automatyki niedostępny")}
+              aria-label=${automationEnabled === true ? this.text("Automatyka włączona; wyłącz automat dla tej strefy") :
+                automationEnabled === false ? this.text("Automatyka wyłączona; włącz automat dla tej strefy") :
+                  this.text("Stan automatyki niedostępny")}
               @click=${() => this.setAutomationEnabled(automationEnabled !== true)}>
               <ha-icon icon=${automationEnabled === false ? "mdi:robot-off" : "mdi:robot"}></ha-icon>
-              <span>${this.busy ? "…" : automationEnabled === true ? "Auto: wł." :
-                automationEnabled === false ? "Auto: wył." : "Auto: ?"}</span>
+              <span>${this.busy ? "…" : automationEnabled === true ? this.text("Auto: wł.") :
+                automationEnabled === false ? this.text("Auto: wył.") : "Auto: ?"}</span>
             </button>` : ""}
           </section>
         ` : ""}
         ${hasDuration ? html`
           <section class="duration-control">
             <div class="duration-current">
-              <strong>Czas</strong>
-              <span>${currentDuration === null ? duration?.state || "Stan niedostępny" : timeLabel(currentDuration)}</span>
+              <strong>${this.text("Czas")}</strong>
+              <span>${currentDuration === null ? duration?.state || this.text("Stan niedostępny") : timeLabel(currentDuration)}</span>
             </div>
             <automatic-lights-duration-picker
               .options=${{choices:timeChoices(presets,currentDuration,timeLabel),value:currentDuration,
                 disabled:this.busy || (controls ? !controls.durationAvailable : currentDuration === null),
-                label:"Czas podtrzymania",previous:"Krótsze czasy",next:"Dłuższe czasy",custom:"Własny czas",
-                inputLabel:"Własny czas (s)",apply:"Ustaw",cancel:"Anuluj",min:controls?.min ?? duration?.attributes?.min ?? 0,
+                label:this.text("Czas podtrzymania"),previous:this.text("Krótsze czasy"),next:this.text("Dłuższe czasy"),custom:this.text("Własny czas"),
+                inputLabel:this.text("Własny czas (s)"),apply:this.text("Ustaw"),cancel:this.text("Anuluj"),min:controls?.min ?? duration?.attributes?.min ?? 0,
                 max:controls?.max ?? duration?.attributes?.max,step:controls?.step ?? duration?.attributes?.step}}
               @duration-select=${event => this.setDuration(event.detail)}>
             </automatic-lights-duration-picker>
@@ -645,11 +648,11 @@ class AutomaticLightZone extends LitElement {
         </div>
         ${lightIds.length > 1 ? html`
           <div class="zone-lights">
-            <div class="light-choices" role="group" aria-label="Wybierz lampę strefy">
+            <div class="light-choices" role="group" aria-label=${this.text("Wybierz lampę strefy")}>
               ${lightIds.map(id => {
                 const state = states[id];
                 const title = state?.attributes?.friendly_name ?? zone?.outputs?.find(output => output.id === id)?.name ?? id;
-                const reading = state?.state === "on" ? "włączona" : state?.state === "off" ? "wyłączona" : "niedostępna";
+                const reading = state?.state === "on" ? this.text("włączona") : state?.state === "off" ? this.text("wyłączona") : this.text("niedostępna");
                 return html`<button type="button" class="light-choice" aria-pressed=${String(id === lightId)}
                   aria-label=${title + " · " + reading} ?disabled=${this.busy}
                   @click=${() => { this.selectedLight = id; this.colorEditorOpen = false; }}>
@@ -658,11 +661,11 @@ class AutomaticLightZone extends LitElement {
                 </button>`;
               })}
             </div>
-            <div class="light-choices" role="group" aria-label="Sterowanie lampami w strefie">
+            <div class="light-choices" role="group" aria-label=${this.text("Sterowanie lampami w strefie")}>
               <button type="button" ?disabled=${this.busy || !availableLights.some(id => states[id].state === "off")}
-                @click=${() => this.setZoneLights(availableLights, true)}>Włącz wszystkie</button>
+                @click=${() => this.setZoneLights(availableLights, true)}>${this.text("Włącz wszystkie")}</button>
               <button type="button" ?disabled=${this.busy || !availableLights.some(id => states[id].state === "on")}
-                @click=${() => this.setZoneLights(availableLights, false)}>Wyłącz wszystkie</button>
+                @click=${() => this.setZoneLights(availableLights, false)}>${this.text("Wyłącz wszystkie")}</button>
             </div>
           </div>` : ""}
         ${lightWarning ? html`<p class="warning light-warning" role="status">${lightWarning}</p>` : nothing}
@@ -670,40 +673,40 @@ class AutomaticLightZone extends LitElement {
         ${(rgbSupported || temperatureRange) && this.colorEditorOpen ? html`
           <div class="color-editor">
             ${temperatureRange ? html`
-              <span class="color-value" role="status">Tryb: ${
-                whiteMode ? "biel" : ["hs", "xy", "rgb", "rgbw", "rgbww"].includes(colorState?.attributes?.color_mode)
-                  ? "kolor" : "nieznany"
+              <span class="color-value" role="status">${this.text("Tryb:")} ${
+                whiteMode ? this.text("biel") : ["hs", "xy", "rgb", "rgbw", "rgbww"].includes(colorState?.attributes?.color_mode)
+                  ? this.text("kolor") : this.text("nieznany")
               }</span>` : ""}
-            ${rgbSupported ? html`<label>Kolor
-              <input type="color" aria-label="Wybierz kolor światła"
+            ${rgbSupported ? html`<label>${this.text("Kolor")}
+              <input type="color" aria-label=${this.text("Wybierz kolor światła")}
                 .value=${colorHex(colorState) || "#ffffff"}
                 ?disabled=${this.busy}
                 @change=${(event) => this.setColor(event.target.value)}>
             </label>
-            <span class="color-value">${colorHex(colorState) || "Wybierz kolor"}</span>` : ""}
+            <span class="color-value">${colorHex(colorState) || this.text("Wybierz kolor")}</span>` : ""}
             ${temperatureRange ? html`
-              <label class="temperature-control">Temperatura bieli
+              <label class="temperature-control">${this.text("Temperatura bieli")}
                 <input type="range" min=${temperatureRange.min} max=${temperatureRange.max} step="1"
-                  aria-label="Temperatura bieli"
+                  aria-label=${this.text("Temperatura bieli")}
                   .value=${String(temperatureKnown ? temperature : Math.round((temperatureRange.min + temperatureRange.max) / 2))}
                   ?disabled=${this.busy}
                   @change=${(event) => this.setColorTemperature(event.target.value)}>
               </label>
-              <span class="color-value">${temperatureKnown ? `${temperature} K` : "Wybierz temperaturę"}</span>` : ""}
+              <span class="color-value">${temperatureKnown ? `${temperature} K` : this.text("Wybierz temperaturę")}</span>` : ""}
             ${brightnessSupported ? html`
-              <label class="brightness-control">Jasność
-                <input type="range" min="0" max="255" step="1" aria-label="Jasność światła"
+              <label class="brightness-control">${this.text("Jasność")}
+                <input type="range" min="0" max="255" step="1" aria-label=${this.text("Jasność światła")}
                   .value=${String(brightness)} ?disabled=${this.busy}
                   @change=${(event) => this.setBrightness(event.target.value)}>
               </label>
               <span class="color-value">${Math.round(brightness / 255 * 100)}%</span>` : ""}
             <button type="button" class="editor-close" ?disabled=${this.busy}
-              @click=${() => { this.colorEditorOpen = false; }}>Zamknij</button>
+              @click=${() => { this.colorEditorOpen = false; }}>${this.text("Zamknij")}</button>
           </div>` : ""}
         ${disabledId && !disabledKnown ? html`
-          <p class="warning" role="status">Brak dostępnego stanu automatyki (${disabledId}).</p>` : ""}
+          <p class="warning" role="status">${this.text("Brak dostępnego stanu automatyki (")}${disabledId}).</p>` : ""}
         ${durationId && !duration ? html`
-          <p class="warning" role="status">Brak encji czasu (${durationId}).</p>` : ""}
+          <p class="warning" role="status">${this.text("Brak encji czasu (")}${durationId}).</p>` : ""}
         ${this.error ? html`<p class="warning" role="alert">${this.error}</p>` : ""}
       </div>
     </ha-card>`;
