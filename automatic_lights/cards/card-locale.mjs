@@ -1,4 +1,5 @@
 import {messages, decisions} from '../web/translations.js';
+import {diagnosticText} from '../web/diagnostic-text.js';
 
 export function cardLanguage(hass) {
   const root = globalThis.document?.querySelector('home-assistant');
@@ -12,13 +13,15 @@ export function cardText(key, hass, values = []) {
   if (key == null) return key;
   const language = cardLanguage(hass);
   const text = language === 'pl' ? key : messages[key]?.[{en:0,de:1,es:2}[language]]
-    ?? cardMessages[key] ?? key;
+    ?? cardMessages[key] ?? diagnosticText(key, language);
   return text.replace(/\{(\d+)\}/g, (_, index) => String(values[index] ?? `{${index}}`));
 }
 
 export function cardDecision(code, detail, hass) {
   const language = cardLanguage(hass);
-  return language === 'pl' ? detail : decisions[code]?.[{en:0,de:1,es:2}[language]]
+  if (language === 'pl') return detail;
+  const translatedDetail = diagnosticText(detail, language);
+  return translatedDetail !== detail ? translatedDetail : decisions[code]?.[{en:0,de:1,es:2}[language]]
     ?? cardText(detail ?? code ?? '', hass);
 }
 
@@ -28,6 +31,7 @@ export function cardDecision(code, detail, hass) {
 // Diagnostic labels without a dedicated DE/ES translation fall back to English.
 // Only authored strings pass through this dictionary, never entity or zone names.
 export const cardMessages = {
+  'nieznanej encji':'unknown entity',
   'godz.':'h', ' (odczyt niepewny)':' (uncertain reading)',
   'Nieznany czas':'Unknown duration', 'Wyłączone':'Off', 'Włączone':'On',
   'Strefy oświetlenia':'Lighting zones', 'Szukaj strefy':'Search zones',

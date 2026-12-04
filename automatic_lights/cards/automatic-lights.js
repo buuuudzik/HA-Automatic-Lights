@@ -323,7 +323,7 @@ class AutomaticLights extends LitElement {
   trigger(trigger) {
     if (!trigger) return this.text("Brak wyzwalacza");
     if (trigger.type === "state_changed") {
-      return this.text("Zmiana {0}: {1} → {2}", [trigger.entityId || "nieznanej encji", trigger.oldState ?? "brak", trigger.newState ?? "brak"]);
+      return this.text("Zmiana {0}: {1} → {2}", [trigger.entityId || this.text("nieznanej encji"), trigger.oldState ?? this.text("brak"), trigger.newState ?? this.text("brak")]);
     }
     return { schedule: this.text("Harmonogram"), init: this.text("Inicjalizacja"), direct: this.text("Wywołanie bezpośrednie"), command: this.text("Polecenie backendu") }[trigger.type] ||
       this.text("Nieznany wyzwalacz: {0}", [trigger.type]);
@@ -572,7 +572,7 @@ class AutomaticLights extends LitElement {
     return html`<article class=${`device ${sensorStateClass(detector, detector.active)}`}>
       ${this.reading(detector)}
       <p class="sensor-state"><strong>${this.text("Interpretacja algorytmu:")} ${detector.active === true ? this.text("aktywna") : detector.active === false ? this.text("nieaktywna") : this.text("nieznana")}</strong></p>
-      <p>${detector.reason || this.text("Brak opisu interpretacji.")}</p>
+      <p>${this.text(detector.reason) || this.text("Brak opisu interpretacji.")}</p>
       <dl>
         ${this.row(this.text("Odwrócona polaryzacja"), yesNo(detector.inversed, this.hass))}
         ${this.row(this.text("Zmiana stanu HA"), this.date(detector.lastChangedAt))}
@@ -596,7 +596,7 @@ class AutomaticLights extends LitElement {
           ${this.icon(presence.shouldBeOn === true ? "check-circle-outline" : "minus-circle-outline")}
           ${this.text("Intencja obecności po filtrowaniu:")} ${yesNo(presence.shouldBeOn, this.hass)}</p>
         ${details ? html`<p>${presenceLabel(presence, now, this.hass)}</p>
-        <p>${presence.reason || this.text("Brak uzasadnienia obecności po filtrowaniu.")}</p>
+        <p>${this.text(presence.reason) || this.text("Brak uzasadnienia obecności po filtrowaniu.")}</p>
         <dl>
           ${this.row(this.text("Źródło dopuszczone do włączania"), this.text(SOURCE_LABELS[presence.source]) || presence.source)}
           ${this.row(presence.source === "zone" ? this.text("Strefy źródłowe") : this.text("Encje źródłowe"), Array.isArray(presence.sourceIds) ? presence.sourceIds.join(", ") || this.text("Brak") : this.text("Brak danych"))}
@@ -634,7 +634,7 @@ class AutomaticLights extends LitElement {
         </p>` : ""}
         ${details ? html`
           <span class="entity-id">${gate.id}</span>
-          <p>${gate.reason || this.text("Brak uzasadnienia blokady.")}</p>
+          <p>${this.text(gate.reason) || this.text("Brak uzasadnienia blokady.")}</p>
           <h5>${this.icon("motion-sensor")}${this.text("Czujka odblokowująca")}</h5>
           ${this.reading(gate.trigger)}
         ` : html`<p class=${availability(gate.trigger) === "available" ? "muted" : "warning"}>
@@ -695,7 +695,7 @@ class AutomaticLights extends LitElement {
       ${event ? html`<p><strong>${this.text("Ostatnie zdarzenie tych drzwi")}</strong> · ${this.date(event.at)}</p>
         <p><code>${event.oldState ?? this.text("brak")} → ${event.newState ?? this.text("brak")}</code></p>
         <p>${this.text("Wykryto otwarcie:")} ${yesNo(event.openingDetected, this.hass)} · ${this.text("Użyto jako obecność:")} ${yesNo(event.usedAsPresence, this.hass)}</p>
-        <p>${event.reason || this.text("Brak opisu zdarzenia.")}</p>
+        <p>${this.text(event.reason) || this.text("Brak opisu zdarzenia.")}</p>
       ` : html`<p class="muted">${this.text("Brak zapisanego zdarzenia drzwi. Otwarty stan sam w sobie nie jest impulsem obecności.")}</p>`}
     </article>`;
   }
@@ -764,7 +764,7 @@ class AutomaticLights extends LitElement {
             this.row(this.text("Czas podtrzymania · {0}", [key]), finite(value) ? durationLabel(value, this.hass) : String(value ?? this.text("Brak danych"))))}
         </dl>
         ${duration.entity ? this.reading(duration.entity, true) : ""}
-        <p>${presence.reason || this.text("Brak uzasadnienia obecności.")}</p>
+        <p>${this.text(presence.reason) || this.text("Brak uzasadnienia obecności.")}</p>
         <p class="muted">${this.text("Odliczanie nie przełącza lampy. Przy aktywnej czujce czas obecności oznacza czas odczytu, nie początek ruchu.")}</p>
       </section>
       <section>
@@ -962,7 +962,7 @@ class AutomaticLights extends LitElement {
                 <span class="badge">${this.icon("lightbulb-on-outline")}${data.zones.filter((zone) => outputReading(zone, this.hass).on > 0).length} ${this.text("stref ze światłem")}</span>
                 <span class="badge">${this.icon("shield-lock-outline")}${data.zones.filter((zone) =>
                   list(zone.detectorSwitchOnGates).some((gate) => gate.valid !== true || gate.requiresNewMotion === true || gate.unlocked !== true)).length} ${this.text("stref z blokadami czujek")}</span></div>
-              <p>${data.reason || this.text("Brak globalnego opisu.")}</p>
+              <p>${this.text(data.reason) || this.text("Brak globalnego opisu.")}</p>
               <p class="muted">${this.text("Ostatnia istotna publikacja:")} ${this.date(data.at)}</p>
               <p class=${fresh.warning ? "warning" : "muted"} role=${fresh.warning ? "alert" : "status"}>${fresh.label}</p>
               <p class="muted">${this.text("Publikacja tylko po zmianie · Brak nowych zapisów może oznaczać stabilny stan, nie awarię.")}</p>
