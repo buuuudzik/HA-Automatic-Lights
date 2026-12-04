@@ -1,0 +1,234 @@
+import {createServer} from 'node:http'
+import {createHash} from 'node:crypto'
+import {fileURLToPath} from 'node:url'
+import {join} from 'node:path'
+import {chmod, copyFile, lstat, mkdir, readdir, readFile, stat, unlink} from 'node:fs/promises'
+import {createHomeAssistant} from './home-assistant.mjs'
+import {enableIntegrationConfig, integrationConfigStatus} from './integration-config.mjs'
+import {createRuntime} from './runtime.mjs'
+
+const root = fileURLToPath(new URL('.', import.meta.url))
+const contentTypes = {html:'text/html; charset=utf-8', js:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8', json:'application/json; charset=utf-8'}
+const assets = new Map([['/', 'web/index.html'], ['/app.js', 'web/app.js'], ['/style.css','web/style.css'], ['/card-demo.js','web/card-demo.js'], ['/duration-presets.js','web/duration-presets.js'], ['/duration-picker.js','web/duration-picker.js'], ['/locale.js','web/locale.js'], ['/translations.js','web/translations.js'],
+  ['/guide.js','web/guide.js'], ['/api/examples/basic','examples/basic.json'], ['/api/examples/shared-presence','examples/shared-presence.json']])
+const cardPath = /^\/cards\/(?:automatic-lights\.js|automatic-light-zone\.js|chunks\/[a-zA-Z0-9-]+\.js)$/
+const defaultCardsDirectory = '/homeassistant/www/automatic-lights-app'
+const cardSource = join(root, 'web/cards')
+const cardModules = ['automatic-lights.js','automatic-light-zone.js']
+const maxConfigBytes = 2 * 1024 * 1024
+
+async function json(request) {
+  if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
+    throw Object.assign(new Error('Wymagany format application/json.'), {status:415})
+  }
+  let length = 0
+  const parts = []
+  for await (const part of request) {
+    length += part.length
+    if (length > maxConfigBytes) throw Object.assign(new Error('Konfiguracja przekracza 2 MiB.'), {status:413})
+    parts.push(part)
+  }
+  return JSON.parse(Buffer.concat(parts, length))
+}
+
+async function cardFiles() {
+  const chunks = (await readdir(join(cardSource,'chunks'))).filter(name => /^chunk-[A-Z0-9]+\.js$/.test(name)).sort()
+  return [...cardModules, ...chunks.map(name => 'chunks/' + name)]
+}
+
+async function cardStatus(directory) {
+  const files = await cardFiles()
+  const hash = createHash('sha256')
+  let present = 0
+  let matches = 0
+  for (const file of files) {
+    const expected = await readFile(join(cardSource,file))
+    hash.update(file).update('\0').update(expected)
+    try {
+      const installed = await readFile(join(directory,file))
+      present++
+      if (installed.equals(expected)) matches++
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error
+    }
+  }
+  const version = hash.digest('hex').slice(0,12)
+  return {
+    state:matches === files.length ? 'current' : present ? 'outdated' : 'missing',
+    resources:cardModules.map(file => '/local/automatic-lights-app/' + file + '?v=' + version),
+  }
+}
+
+async function installCards(directory) {
+  const files = await cardFiles()
+  await mkdir(join(directory, 'chunks'), {recursive:true})
+  // Publish entry points after their dependencies are present.
+  for (const file of files.reverse()) await copyFile(join(cardSource,file), join(directory,file))
+}
+
+async function installIntegration(directory) {
+  await mkdir(directory, {recursive:true})
+  for (const file of ['manifest.json','__init__.py']) {
+    await copyFile(join(root,'custom_components/automatic_lights',file), join(directory,file))
+  }
+}
+
+export async function startCardBridge(runtime, directory) {
+  await mkdir(directory, {recursive:true, mode:0o700})
+  const path = join(directory,'cards.sock')
+  try {
+    if (!(await lstat(path)).isSocket()) throw new Error('Nieprawidłowa ścieżka gniazda kart.')
+    await unlink(path)
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+  }
+  const server = createServer((request,response) => {
+    if (request.method !== 'GET' || request.url !== '/live') {
+      response.writeHead(404).end()
+      return
+    }
+    response.writeHead(200, {'Content-Type':'application/x-ndjson'})
+    let last
+    const unsubscribe = runtime.subscribe(({connected, summary}) => {
+      const current = JSON.stringify(connected ? summary : null)
+      if (current === last) return
+      last = current
+      if (response.writableNeedDrain) response.destroy()
+      else response.write(current + '\n')
+    })
+    const heartbeat = setInterval(() => {
+      if (response.writableNeedDrain) response.destroy()
+      else response.write('\n')
+    },20000)
+    heartbeat.unref()
+    response.on('close', () => {clearInterval(heartbeat); unsubscribe()})
+  })
+  await new Promise((resolve,reject) => {
+    server.once('error',reject)
+    server.listen(path,() => {server.off('error',reject); resolve()})
+  })
+  try {
+    await chmod(path,0o600)
+  } catch (error) {
+    server.close()
+    throw error
+  }
+  return server
+}
+
+export function createApp(runtime, {ingress = '172.30.32.2', cardsDirectory = defaultCardsDirectory,
+  integrationDirectory = '/homeassistant/custom_components/automatic_lights',
+  haConfiguration = '/homeassistant/configuration.yaml'} = {}) {
+  const streams = new Set()
+  let configurationWrite = Promise.resolve()
+  const server = createServer(async (request, response) => {
+    const {pathname, searchParams} = new URL(request.url, 'http://localhost')
+    const method = request.method
+    const send = (status, data, type = contentTypes.json) => {
+      response.writeHead(status, {'Content-Type':type, 'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff'})
+      response.end(data)
+    }
+    const result = (status, value) => send(status, JSON.stringify(value))
+    if (request.socket.remoteAddress !== ingress) return result(403, {error:'Brak dostępu'})
+    try {
+      if (method === 'GET' && pathname === '/api/live') {
+        if (streams.size >= 16) return result(503, {error:'Za dużo otwartych paneli'})
+        response.writeHead(200, {'Content-Type':'text/event-stream','Cache-Control':'no-cache','X-Accel-Buffering':'no'})
+        streams.add(response)
+        let heartbeat
+        const unsubscribe = runtime.subscribe(status => {
+          if (response.writableLength > 512 * 1024) response.destroy()
+          else response.write('data: ' + JSON.stringify(status) + '\n\n')
+        })
+        heartbeat = setInterval(() => response.write(': heartbeat\n\n'), 20000)
+        heartbeat.unref()
+        response.on('close', () => {clearInterval(heartbeat); unsubscribe(); streams.delete(response)})
+        return
+      }
+      if (method === 'GET' && pathname === '/api/config') return result(200, runtime.configuration())
+      if (pathname === '/api/presence-simulation') {
+        if (method === 'GET') return result(200, runtime.simulationStatus())
+        if (method === 'POST') return result(200, await runtime.setSimulation((await json(request)).enabled))
+      }
+      if (method === 'GET' && pathname === '/api/presence-simulation/history') {
+        const day = searchParams.get('day')
+        return result(200, runtime.simulationHistory(day ?? undefined))
+      }
+      if (method === 'POST' && pathname === '/api/presence-simulation/exclusion') {
+        return result(200, runtime.setSimulationExclusion(await json(request)))
+      }
+      if (method === 'GET' && pathname === '/api/zone-log') {
+        const log = runtime.zoneLog(searchParams.get('zone'))
+        return log ? result(200, log) : result(404, {error:'Nie znaleziono strefy'})
+      }
+      if (method === 'GET' && pathname === '/api/inventory') return result(200, runtime.inventory())
+      if (method === 'GET' && pathname === '/api/backup') {
+        response.setHeader('Content-Disposition', 'attachment; filename="automatic-lights-backup.json"')
+        return result(200, {format:'automatic-lights', version:1, config:runtime.configuration().config})
+      }
+      if (method === 'PUT' && pathname === '/api/config') return result(200, await runtime.update(await json(request)))
+      if (method === 'POST' && pathname === '/api/create-entity') {
+        return result(200, await runtime.createEntity(await json(request)))
+      }
+      if (method === 'POST' && pathname === '/api/zone-control') {
+        return result(200, {configuration:await runtime.setZoneControl(await json(request))})
+      }
+      if (method === 'POST' && pathname === '/api/control') {
+        await runtime.control(await json(request))
+        return result(200, {ok:true})
+      }
+      if (method === 'GET' && pathname === '/api/cards/status') {
+        return result(200, await cardStatus(cardsDirectory))
+      }
+      if (pathname === '/api/cards/integration-config') {
+        if (method === 'GET') return result(200, await integrationConfigStatus(haConfiguration))
+        if (method === 'POST') {
+          await json(request)
+          const write = configurationWrite.then(() => enableIntegrationConfig(haConfiguration))
+          configurationWrite = write.catch(() => {})
+          return result(200, await write)
+        }
+      }
+      if (method === 'POST' && pathname === '/api/cards/install') {
+        await json(request)
+        await installCards(cardsDirectory)
+        await installIntegration(integrationDirectory)
+        return result(200, await cardStatus(cardsDirectory))
+      }
+      const file = method === 'GET' && (assets.get(pathname) || (cardPath.test(pathname) && 'web' + pathname))
+      if (file) return send(200, await readFile(join(root,file)), contentTypes[file.split('.').at(-1)])
+      return result(404, {error:'Nie znaleziono'})
+    } catch (error) {
+      return result(error.status ?? (error.code === 'ENOENT' ? 404 : 400), {error:error.message})
+    }
+  })
+  server.on('close', () => {for (const stream of streams) stream.end()})
+  return server
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const dev = process.env.AUTOMATIC_LIGHTS_DEV === '1'
+  const ha = createHomeAssistant({token:process.env.SUPERVISOR_TOKEN, core:process.env.AUTOMATIC_LIGHTS_CORE})
+  const runtime = await createRuntime(process.env.AUTOMATIC_LIGHTS_CONFIG ?? (dev ? '.data/config.json' : '/data/config.json'), ha)
+  let bridge
+  if (!dev) {
+    try {
+      bridge = await startCardBridge(runtime,'/homeassistant/.automatic_lights')
+    } catch (error) {
+      console.warn('Automatic Lights card bridge:',error.message)
+    }
+    try {
+      if ((await stat(defaultCardsDirectory)).isDirectory()) {
+        await installCards(defaultCardsDirectory)
+        await installIntegration('/homeassistant/custom_components/automatic_lights')
+      }
+    } catch (error) {
+      if (error.code !== 'ENOENT') console.warn('Automatic Lights cards:',error.message)
+    }
+  }
+  createApp(runtime, {ingress:dev ? '127.0.0.1' : undefined}).listen(8099, dev ? '127.0.0.1' : '0.0.0.0')
+  runtime.start()
+  async function stop() { bridge?.close(); await runtime.stop(); process.exit(0) }
+  process.once('SIGTERM',stop)
+  process.once('SIGINT',stop)
+}

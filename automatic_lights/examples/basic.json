@@ -1,0 +1,23 @@
+{
+  "version": "1",
+  "settings": {"duration": 120, "enableBySun": false},
+  "entitiesConfig": [
+    {"id": "sun.sun", "name": "sunStatus"}
+  ],
+  "timeTriggersIndex": {},
+  "zones": [
+    {
+      "id": "zone.przedpokoj",
+      "name": "Przedpokój",
+      "settings": {"duration": 90, "requireDoorOpeningAfterManualOff": true},
+      "entitiesConfig": [
+        {"id": "light.przedpokoj", "name": "output", "color": {"brightness": 190},
+          "colorSchedule": [{"from": "22:00", "color": {"brightness": 55}}, {"from": "07:00", "color": {"brightness": 190}}]},
+        {"id": "presenceDetectors", "name": "presenceDetectors",
+          "array": [{"id": "binary_sensor.przedpokoj_ruch", "name": "Ruch", "duration": 10}]},
+        {"id": "doorOpeningSensors", "name": "doorOpeningSensors",
+          "array": [{"id": "binary_sensor.drzwi_wejsciowe", "name": "Drzwi wejściowe"}]}
+      ]
+    }
+  ]
+}

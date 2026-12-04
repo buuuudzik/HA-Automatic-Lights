@@ -1,0 +1,32 @@
+{
+  "version": "1",
+  "settings": {"duration": 150, "enableBySun": true},
+  "entitiesConfig": [
+    {"id": "sun.sun", "name": "sunStatus"}
+  ],
+  "timeTriggersIndex": {},
+  "zones": [
+    {
+      "id": "zone.kuchnia",
+      "name": "Kuchnia",
+      "settings": {"duration": 120},
+      "entitiesConfig": [
+        {"id": "switch.kuchnia_glowne", "name": "output"},
+        {"id": "presenceDetectors", "name": "presenceDetectors",
+          "array": [{"id": "binary_sensor.kuchnia_obecnosc", "name": "Obecność"}]}
+      ]
+    },
+    {
+      "id": "zone.jadalnia",
+      "name": "Jadalnia",
+      "presenceFromZones": ["zone.kuchnia"],
+      "settings": {"duration": 240, "turnOffAtSunrise": true},
+      "entitiesConfig": [
+        {"id": "output", "name": "output", "array": [
+          {"id": "light.jadalnia", "name": "Lampa stołu"},
+          {"id": "switch.jadalnia_led", "name": "LED", "outputMode": "only_off", "turnOffWhen": "light.jadalnia"}
+        ]}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+# Automatic Lights
+
+**English** · [Polski](README.pl.md) · [Deutsch](README.de.md) · [Español](README.es.md)
+
+[![Add app repository to My Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fbuuuudzik%2FHA-Automatic-Lights)
+
+**Automatic lighting you can troubleshoot.** Automatic Lights is a Home Assistant add-on that controls lights using motion, presence, doors, and daylight. Each zone has its own rules. The panel shows what the sensors reported, when a light should turn off, and which condition blocked a command.
+
+![Automatic Lights zone panel with presence, light state, and the last command](screenshots/en/zones.png)
+
+## What you can automate
+
+| Scenario | How it works |
+| --- | --- |
+| **Light on door opening** | A door contact turns on the light. Set a hold time or use zero seconds with a separate `disabled` entity to turn it off when the door closes. |
+| **Accent light next to a brighter light** | The accent light turns on automatically in daylight while the brighter light is off. When the brighter light comes on, automation leaves the accent light as it is and manual control remains available. |
+| **Gentle night lighting** | Motion turns on a light after dark. Set higher brightness in the evening and lower brightness overnight. |
+| **Switch on manually, switch off automatically** | Turn the light on yourself. Automation can switch it off after presence ends and the hold time expires. |
+| **Shared presence** | A sensor in one zone can keep another zone lit. Outputs in the same zone can use different control modes. |
+
+## Get started
+
+1. Click **Add app repository** and confirm in Home Assistant.
+2. Install **Automatic Lights** from the app store, start it, and select **Open Web UI**.
+3. In **Guide**, select a scenario and click **Create zone from example**. Replace the sample light and sensor IDs, review the rules, and save the zone.
+4. Enable automation in **Settings** and test one zone. If you are migrating from Node-RED, stop the old flow controlling those lights before enabling the add-on.
+
+New installations and restored configurations start with automation paused. The panel and guide support English, Polish, German, and Spanish. The panel follows the Home Assistant language by default.
+
+### Guide and examples
+
+The guide walks through setup, testing, troubleshooting, and eight scenarios. Each includes instructions and a test. Creating a zone from an example opens a draft without replacing your existing zones. **Backups & examples** lets you download or restore a full configuration and import a Node-RED configuration. A full import replaces the current configuration.
+
+![Guide with lighting scenarios and buttons to create zone drafts](screenshots/en/guide.png)
+
+## Controls and diagnostics
+
+Use **Quick controls** to see all zones, switch a light manually, pause a zone, or change its hold time. Filter by light state to find active or unavailable lights. Manual light switches remain available while automation is paused.
+
+![Quick controls for several zones, showing light state and hold-time presets](screenshots/en/quick.png)
+
+In **Zones**, inspect the current decision, sensor readings, and blockers. **Zone history** shows the last 50 decisions, manual commands, and errors since startup. Set control mode, color, and schedules for individual lights in the editor. Advanced rules such as detector gates are available in the zone's full JSON.
+
+![Zone editor with light controls, color and brightness settings, and a separate sensor group](screenshots/en/editor.png)
+
+A `duration` entity overrides the zone setting and global default. With a configured `disabled` entity, `0` means **no hold time**. Without one, `0` pauses automation for that zone.
+
+## Presence simulation
+
+Choose zones to record. The add-on stores light transitions locally for up to 14 days. After recording a complete cycle from a previous day, replay it at the original times or vary the daily schedule by up to 10 minutes. Start simulation in the panel or through an entity such as `input_boolean.presence_simulation`.
+
+An optional absence entity lets playback wait for an empty home, for example when the state is `not_home`. The chart shows recorded lighting, planned actions, and confirmed simulation changes. Choose a day, filter zones, or temporarily exclude a zone from playback while keeping its recording enabled. Start with lights you often use independently of motion, such as a living-room lamp.
+
+![Recorded lighting timeline with zone filters and confirmed simulation actions](screenshots/en/simulation.png)
+
+## Home Assistant dashboard cards
+
+1. In **Home Assistant cards**, install the card and integration files.
+2. Click **Add to configuration.yaml** or add `automatic_lights:` at the top level yourself. Restart Home Assistant to load the integration. This one-time setup provides zone data over WebSocket to cards used by administrators.
+3. Add both URLs from **Resources** as JavaScript modules. Then paste the YAML generated by the panel or use one of the examples below.
+
+![Dashboard card setup with installation steps, JavaScript resources, and configuration fields](screenshots/en/cards.png)
+
+The **zone overview** shows status, filters, and diagnostics. Optionally set `max_height` in pixels.
+
+```yaml
+type: custom:automatic-lights
+max_height: 600
+```
+
+The **zone card** lets you control one light or all outputs. Omit both `zone_id` and `light_entity` for a searchable list of all zones.
+
+```yaml
+type: custom:automatic-light-zone
+zone_id: zone.przedpokoj
+```
+
+The add-on refreshes installed card files at startup. The panel can check their version or reinstall them. If the dashboard still loads old files, replace the existing resource URLs with the versioned ones shown in the panel and reload the dashboard.
+
+## Example files and local development
+
+- [Entryway](automatic_lights/examples/basic.json) — motion, a door contact, and two brightness profiles.
+- [Kitchen and dining room](automatic_lights/examples/shared-presence.json) — shared presence and multiple outputs.
+
+Run the panel locally with Node.js 24:
+
+```sh
+cd automatic_lights
+npm ci
+npm run build
+AUTOMATIC_LIGHTS_DEV=1 node server.mjs
+```
+
+The local panel is available at `http://127.0.0.1:8099`. Set `AUTOMATIC_LIGHTS_CORE` and `SUPERVISOR_TOKEN` to connect a test instance. The Home Assistant add-on uses Ingress and a WebSocket connection to Home Assistant. Its engine is derived from Automatic Lights 1.42 for Node-RED.

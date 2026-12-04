@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Automatic Lights</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <a class="brand" href="./"><span aria-hidden="true">✦</span> Automatic Lights</a>
+      <div id="connection" class="connection-status" data-state="loading" role="status">
+        <span class="connection-icon" aria-hidden="true"></span>
+        <span class="connection-label">Connecting…</span>
+      </div>
+      <nav aria-label="Views">
+        <button data-view="zones" aria-current="page">Zones</button>
+        <button data-view="quick">Quick controls</button>
+        <button data-view="settings">Settings</button>
+        <button data-view="backup">Backups &amp; examples</button>
+        <button data-view="cards">Home Assistant cards</button>
+        <button data-view="guide">Guide</button>
+        <button data-view="simulation">Presence simulation</button>
+      </nav>
+    </div>
+  </header>
+  <div class="overview-bar"><div class="overview" id="overview"></div></div>
+  <main>
+    <p id="feedback" role="status" hidden></p>
+    <section id="view" aria-label="Automatic Lights"></section>
+  </main>
+  <datalist id="entity-list"></datalist>
+</body>
+</html>
