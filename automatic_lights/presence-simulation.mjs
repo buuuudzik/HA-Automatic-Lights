@@ -9,17 +9,30 @@ const isOutput = id => /^(light|switch)\.[a-z0-9_]+$/.test(id)
 const binary = state => state === 'on' || state === 'off'
 const secondsOfDay = date => date.getHours()*3600 + date.getMinutes()*60 + date.getSeconds()
 
+const backupFormat = 'automatic-lights-simulation-history'
+const isTimestamp = at => Number.isSafeInteger(at) && at >= 0 && at <= 8640000000000000
+const isRecorded = event => isTimestamp(event?.at) && typeof event.zone === 'string' &&
+  typeof event.entity === 'string' && isOutput(event.entity) && binary(event.state)
+const isPlayback = event => isTimestamp(event?.at) && typeof event.entity === 'string' &&
+  isOutput(event.entity) && binary(event.state) && Array.isArray(event.zones) &&
+  event.zones.every(zone => typeof zone === 'string') && ['sent','confirmed','failed'].includes(event.result)
+
+function mergeHistory(current, imported, limit, cutoff, key) {
+  const unique = new Map()
+  for (const event of [...current, ...imported]) {
+    if (event.at >= cutoff) unique.set(JSON.stringify(key(event)),event)
+  }
+  return [...unique.values()].sort((a,b) => a.at-b.at).slice(-limit)
+}
+
 export async function createPresenceSimulation(path, {now, configuration, currentState}) {
   let events = []
   let playback = []
   let problem = null
   try {
     const {events:stored, playback:storedPlayback} = JSON.parse(await readFile(path,'utf8'))
-    if (Array.isArray(stored)) events = stored.filter(event => Number.isFinite(event?.at) &&
-      typeof event.zone === 'string' && isOutput(event.entity) && binary(event.state)).slice(-maxEvents)
-    if (Array.isArray(storedPlayback)) playback = storedPlayback.filter(event => Number.isFinite(event?.at) &&
-      isOutput(event.entity) && binary(event.state) && Array.isArray(event.zones) &&
-      event.zones.every(zone => typeof zone === 'string') && ['sent','confirmed','failed'].includes(event.result)).slice(-maxPlaybackEvents)
+    if (Array.isArray(stored)) events = stored.filter(isRecorded).slice(-maxEvents)
+    if (Array.isArray(storedPlayback)) playback = storedPlayback.filter(isPlayback).slice(-maxPlaybackEvents)
   } catch (error) {
     if (error.code !== 'ENOENT') problem = 'Nie udało się odczytać historii symulacji.'
   }
@@ -48,12 +61,16 @@ export async function createPresenceSimulation(path, {now, configuration, curren
   function flush() {
     clearTimeout(pending)
     pending = undefined
-    if (!dirty) return write
-    dirty = false
-    const snapshot = {events, playback}
-    write = write.then(() => saveConfiguration(path,snapshot)).then(() => { problem = null }, () => {
-      problem = 'Nie udało się zapisać historii symulacji.'
-      dirty = true
+    write = write.then(async () => {
+      if (!dirty) return
+      dirty = false
+      try {
+        await saveConfiguration(path,{events,playback})
+        problem = null
+      } catch {
+        problem = 'Nie udało się zapisać historii symulacji.'
+        dirty = true
+      }
     })
     return write
   }
@@ -273,6 +290,50 @@ export async function createPresenceSimulation(path, {now, configuration, curren
     return {days,day:selected,end:selected === today ? secondsOfDay(date) : 86400,rows:[...rows.values()],latest}
   }
 
+  function exportHistory() {
+    const cutoff = now() - retention
+    return {format:backupFormat,version:1,
+      events:events.filter(event => event.at >= cutoff),
+      playback:playback.filter(event => event.at >= cutoff)}
+  }
+
+  async function importHistory(backup) {
+    if (backup?.format !== backupFormat || backup.version !== 1 ||
+        !Array.isArray(backup.events) || backup.events.length > maxEvents || !backup.events.every(isRecorded) ||
+        !Array.isArray(backup.playback) || backup.playback.length > maxPlaybackEvents || !backup.playback.every(isPlayback) ||
+        [...backup.events,...backup.playback].some(event => event.at > now())) {
+      throw new Error('Nieprawidłowa kopia historii symulacji.')
+    }
+    const recorded = backup.events.map(({at,zone,entity,state}) => ({at,zone,entity,state}))
+    const executed = backup.playback.map(({at,entity,state,zones,result}) => ({at,entity,state,zones,result}))
+    const transaction = write.then(async () => {
+      const cutoff = now() - retention
+      const merge = () => ({
+        events:mergeHistory(events,recorded,maxEvents,cutoff,({at,zone,entity,state}) => [at,zone,entity,state]),
+        playback:mergeHistory(playback,executed,maxPlaybackEvents,cutoff,
+          ({at,entity,state,zones,result}) => [at,entity,state,[...zones].sort(),result]),
+      })
+      const before = [events,playback]
+      const snapshot = merge()
+      try {
+        await saveConfiguration(path,snapshot)
+      } catch {
+        throw Object.assign(new Error('Nie udało się zapisać historii symulacji.'),{status:500})
+      }
+      const changedDuringSave = events !== before[0] || playback !== before[1]
+      const merged = changedDuringSave ? merge() : snapshot
+      events = merged.events
+      playback = merged.playback
+      dirty = changedDuringSave
+      if (dirty) scheduleWrite()
+      problem = null
+      historyVersion++
+      activityRevision++
+    })
+    write = transaction.catch(() => {})
+    await transaction
+  }
+
   function logPlayback({entity,state,zones},result) {
     playback = [...playback,{at:now(),entity,state,zones,result}].slice(-maxPlaybackEvents)
     activityRevision++
@@ -289,7 +350,7 @@ export async function createPresenceSimulation(path, {now, configuration, curren
   prune()
   if (dirty) scheduleWrite()
   configure()
-  return {configure,record,tick,status,stopPlayback,flush,history,setExcluded,controls,zonesFor,logPlayback,
+  return {configure,record,tick,status,stopPlayback,flush,history,exportHistory,importHistory,setExcluded,controls,zonesFor,logPlayback,
     setManual:enabled => { manual = enabled },
     signal:() => playbackSession.signal}
 }

@@ -1092,6 +1092,28 @@ function renderSimulation() {
     try {show(await request('presence-simulation'));await loadChart()}
     catch (error) {issue.hidden = false;issue.textContent = t(error.message)}
   }
+  const backupPath = 'presence-simulation/history/backup'
+  const download = el('a',t('Pobierz kopię historii'),{class:'button',href:'api/' + backupPath,download:''})
+  const [backupLabel,backupFile] = field(t('Plik kopii historii symulacji'),'',{type:'file',accept:'application/json,.json'})
+  const importButton = button(t('Wczytaj historię'),async () => {
+    const file = backupFile.files[0]
+    if (!file) {feedback(t('Wybierz plik JSON.'),true);return}
+    if (file.size > 16 * 1024 * 1024) {feedback(t('Kopia historii przekracza 16 MiB.'),true);return}
+    importButton.disabled = true
+    try {
+      let backup
+      try {backup = JSON.parse(await file.text())}
+      catch {throw new Error('Nieprawidłowa kopia historii symulacji.')}
+      await request(backupPath,'POST',backup)
+      backupFile.value = ''
+      feedback(t('Wczytano historię symulacji.'))
+      await reload()
+    } catch (error) {
+      feedback(t(error.message),true)
+    } finally {
+      importButton.disabled = false
+    }
+  })
   refreshSimulation = show
   void reload()
   inventory().catch(() => {})
@@ -1102,6 +1124,9 @@ function renderSimulation() {
     box('block',el('h3',t('Wykres historii oświetlenia')),chartLabel,chartFilters,
       el('p',t('Paski pokazują nagrany czas świecenia. Znaczniki pokazują osobno zaplanowane przełączenia i polecenia symulacji.'),{class:'muted'}),
       chartLegend,chart,el('h3',t('Ostatnia aktywność symulacji')),activity),
+    box('block',el('h3',t('Kopia historii symulacji')),
+      el('p',t('Wczytanie łączy nagrania i aktywność z ostatnich 14 dni z bieżącą historią.'),{class:'muted'}),
+      box('row',download),backupLabel,box('row',importButton)),
     box('block',el('h3',t('Ustawienia symulacji')),recordLabel,
       el('small',t('Historia obejmuje do 14 dni. Dane pozostają w dodatku, a symulowane przełączenia nie trafiają do nagrania.')),
       el('p',t('Wybierz lampy, których używasz także bez ruchu, np. oświetlenie salonu. Lampy zewnętrzne, które zwykle reagują na ruch, pomiń lub nagrywaj osobno. Jeśli z zewnątrz widać pusty podjazd, ich nagłe włączenie może wyglądać nienaturalnie.')),

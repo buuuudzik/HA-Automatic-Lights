@@ -17,7 +17,7 @@ const cardSource = join(root, 'web/cards')
 const cardModules = ['automatic-lights.js','automatic-light-zone.js']
 const maxConfigBytes = 2 * 1024 * 1024
 
-async function json(request) {
+async function json(request, limit = maxConfigBytes, limitMessage = 'Konfiguracja przekracza 2 MiB.') {
   if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
     throw Object.assign(new Error('Wymagany format application/json.'), {status:415})
   }
@@ -25,7 +25,7 @@ async function json(request) {
   const parts = []
   for await (const part of request) {
     length += part.length
-    if (length > maxConfigBytes) throw Object.assign(new Error('Konfiguracja przekracza 2 MiB.'), {status:413})
+    if (length > limit) throw Object.assign(new Error(limitMessage), {status:413})
     parts.push(part)
   }
   return JSON.parse(Buffer.concat(parts, length))
@@ -153,6 +153,16 @@ export function createApp(runtime, {ingress = '172.30.32.2', cardsDirectory = de
       if (method === 'GET' && pathname === '/api/presence-simulation/history') {
         const day = searchParams.get('day')
         return result(200, runtime.simulationHistory(day ?? undefined))
+      }
+      if (pathname === '/api/presence-simulation/history/backup') {
+        if (method === 'GET') {
+          response.setHeader('Content-Disposition', 'attachment; filename="automatic-lights-simulation-history.json"')
+          return result(200, runtime.exportSimulationHistory())
+        }
+        if (method === 'POST') {
+          const backup = await json(request,16 * 1024 * 1024,'Kopia historii przekracza 16 MiB.')
+          return result(200, await runtime.importSimulationHistory(backup))
+        }
       }
       if (method === 'POST' && pathname === '/api/presence-simulation/exclusion') {
         return result(200, runtime.setSimulationExclusion(await json(request)))

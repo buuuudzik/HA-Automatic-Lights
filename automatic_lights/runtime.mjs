@@ -266,6 +266,12 @@ export async function createRuntime(path, ha, {tickMs = 1000, now = Date.now} = 
     configuration: () => data,
     simulationStatus: () => simulation.status(connected,true),
     simulationHistory: day => simulation.history(day),
+    exportSimulationHistory: () => simulation.exportHistory(),
+    async importSimulationHistory(backup) {
+      await simulation.importHistory(backup)
+      publish()
+      return {ok:true}
+    },
     setSimulationExclusion({zone,excluded}) {
       if (typeof excluded !== 'boolean' || !data.config.zones.some(item => item.id === zone)) {
         throw new Error('Nieprawidłowe wykluczenie strefy z symulacji.')
