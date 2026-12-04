@@ -5,6 +5,7 @@ import {
   nothing,
 } from "lit";
 import {LiveDiagnostics} from "./live-diagnostics.mjs";
+import {registerCardMetadata} from "./card-metadata.mjs";
 import {timeChoices} from "../web/duration-picker.js";
 
 const CARD_VERSION = "1.8.6";
@@ -1124,10 +1125,5 @@ class AutomaticLights extends LitElement {
 }
 
 customElements.define("automatic-lights", AutomaticLights);
-window.customCards = window.customCards || [];
-window.customCards.push({
-  type: "automatic-lights",
-  name: "Automatyczne światła",
-  description: "Stan stref, decyzje automatu, czujki, drzwi i zmiany zewnętrzne",
-});
+registerCardMetadata("automatic-lights");
 console.info(`AutomaticLights v${CARD_VERSION} loaded`);

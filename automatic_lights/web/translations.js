@@ -1,4 +1,9 @@
 export const messages = {
+  "light.przyklad": ["light.example", "light.beispiel", "light.ejemplo"],
+  "zone.kuchnia": ["zone.kitchen", "zone.kueche", "zone.cocina"],
+  "zone.kuchnia, zone.jadalnia": ["zone.kitchen, zone.dining_room", "zone.kueche, zone.esszimmer", "zone.cocina, zone.comedor"],
+  "input_boolean.symulacja_obecnosci": ["input_boolean.presence_simulation", "input_boolean.anwesenheitssimulation", "input_boolean.simulacion_presencia"],
+  "group.domownicy": ["group.household", "group.haushalt", "group.familia"],
   "Strefa": ["Zone", "Zone", "Zona"],
   "Zapisz": ["Save", "Speichern", "Guardar"],
   "Zmień": ["Change", "Ändern", "Cambiar"],

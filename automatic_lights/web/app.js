@@ -389,7 +389,7 @@ function outputSchedule(item) {
 
 function entityFields(group, item) {
   const fields = box('fields')
-  setField(fields, t('ID encji'), item, 'id', {list:'entity-list', placeholder:'light.przyklad'})
+  setField(fields, t('ID encji'), item, 'id', {list:'entity-list', placeholder:t('light.przyklad')})
   if (groups[group] && item.name !== group) setField(fields, t('Nazwa'), item, 'name')
   if (group === 'presenceDetectors') {
     setField(fields, t('Czas czujnika (s)'), item, 'duration', {type:'number', min:0, step:'any'})
@@ -450,12 +450,12 @@ function editor(zone = currentZone()) {
   let readDraft, syncDraft
   function formMode() {
     const fields = box('fields')
-    setField(fields,t('ID strefy'),draft,'id',{placeholder:'zone.kuchnia'})
+    setField(fields,t('ID strefy'),draft,'id',{placeholder:t('zone.kuchnia')})
     setField(fields,t('Nazwa strefy'),draft,'name')
     const options = box('zone-editor-options',el('h3',t('Ustawienia automatyki')),settingsInputs(draft.settings))
     const body = box('stack', fields, options)
     const [sources, source] = field(t('Źródła obecności — ID stref oddzielone przecinkiem'),
-      draft.presenceFromZones?.join(', '), {placeholder:'zone.kuchnia, zone.jadalnia'})
+      draft.presenceFromZones?.join(', '), {placeholder:t('zone.kuchnia, zone.jadalnia')})
     source.addEventListener('input', () => {
       const ids = source.value.split(',').map(value => value.trim()).filter(Boolean)
       if (ids.length) draft.presenceFromZones = ids
@@ -1167,9 +1167,9 @@ function renderSimulation() {
     ['',t('Ostatni dzień z pełnymi cyklami')], ...(spec.sourceDay ? [[spec.sourceDay,spec.sourceDay]] : []),
   ])
   const [switchLabel,switchInput] = field(t('Encja sterująca symulacją'),spec.switchEntity,{
-    list:'entity-list',placeholder:'input_boolean.symulacja_obecnosci',
+    list:'entity-list',placeholder:t('input_boolean.symulacja_obecnosci'),
   })
-  const [awayLabel,away] = field(t('Opcjonalna encja nieobecności'),spec.awayEntity,{list:'entity-list',placeholder:'group.domownicy'})
+  const [awayLabel,away] = field(t('Opcjonalna encja nieobecności'),spec.awayEntity,{list:'entity-list',placeholder:t('group.domownicy')})
   const [stateLabel,awayState] = field(t('Stan oznaczający pusty dom'),spec.awayState ?? 'not_home')
   const recordLabel = el('label',t('Nagrywaj włączenia i wyłączenia lamp'),{class:'check'})
   const record = el('input',null,{type:'checkbox'})
@@ -1407,7 +1407,7 @@ function cardBuilder(type, title, entityLists) {
     const suggestOutputs = () => {
       const outputs = zoneOutputs(zoneInput.value.trim())
       entityLists(['light','switch'],outputs)
-      controls.get('light_entity').placeholder = outputs[0] ?? 'light.przyklad'
+      controls.get('light_entity').placeholder = outputs[0] ?? t('light.przyklad')
     }
     suggestOutputs()
     zoneInput.addEventListener('input',suggestOutputs)

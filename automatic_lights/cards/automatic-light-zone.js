@@ -6,6 +6,7 @@ import {
 } from "lit";
 import {repeat} from "lit/directives/repeat.js";
 import {LiveDiagnostics} from "./live-diagnostics.mjs";
+import {registerCardMetadata} from "./card-metadata.mjs";
 import {timeChoices} from "../web/duration-picker.js";
 
 const CARD_VERSION = "1.5.2";
@@ -807,10 +808,5 @@ class AutomaticLightZone extends LitElement {
 }
 
 customElements.define("automatic-light-zone", AutomaticLightZone);
-window.customCards = window.customCards || [];
-window.customCards.push({
-  type: "automatic-light-zone",
-  name: "Automatic Light Zone",
-  description: "Stan światła, sterowanie automatyką strefy i skróty czasu podtrzymania",
-});
+registerCardMetadata("automatic-light-zone");
 console.info(`AutomaticLightZone v${CARD_VERSION} loaded`);

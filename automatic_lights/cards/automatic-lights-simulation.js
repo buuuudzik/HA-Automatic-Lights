@@ -1,5 +1,6 @@
 import {LitElement, css, html, nothing} from 'lit';
 import {LiveDiagnostics} from './live-diagnostics.mjs';
+import {registerCardMetadata} from './card-metadata.mjs';
 
 const messages = {
   en: {
@@ -100,9 +101,4 @@ class AutomaticLightsSimulation extends LitElement {
 }
 
 customElements.define('automatic-lights-simulation', AutomaticLightsSimulation);
-window.customCards ??= [];
-window.customCards.push({
-  type: 'automatic-lights-simulation',
-  name: 'Automatic Lights: Presence simulation',
-  description: 'View presence simulation status and start or stop playback.',
-});
+registerCardMetadata('automatic-lights-simulation');
