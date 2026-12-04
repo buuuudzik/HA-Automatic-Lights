@@ -714,7 +714,7 @@ function renderZones() {
   const sidebar = box('panel',box('row spread',el('h2',t('Strefy')),add),zoneFilters(renderLive),zoneList)
   if (editing) return box('layout', sidebar, editor())
   const zone = currentZone()
-  if (!zone) return box('layout',sidebar, section(t('Brak stref'),t('Dodaj strefę albo zaimportuj konfigurację z zakładki Kopie i przykłady.')))
+  if (!zone) return box('layout',sidebar, section(t('Brak stref'),t('Dodaj strefę albo zaimportuj konfigurację w Ustawieniach.')))
   const edit = withIcon(button(t('Edytuj strefę'), () => {editing = true; editingMode = 'form'; render()}),'✎')
   report = box('stack')
   const controls = zoneControlPanel(zone)
@@ -808,7 +808,7 @@ function renderSettings() {
       if (await save(JSON.parse(input.value))) {zoneId = null;render()}
     } catch (error) {feedback(t(error.message),true)}
   }))
-  panel.append(advanced)
+  panel.append(advanced,renderConfigurationBackup(),renderSimulationBackup())
   return panel
 }
 
@@ -915,8 +915,7 @@ function renderVirtualZones() {
   return panel
 }
 
-function renderBackup() {
-  const panel = section(t('Kopie i przykłady'))
+function renderConfigurationBackup() {
   const download = el('a',t('Pobierz kopię konfiguracji'),{class:'button',href:'api/backup',download:''})
   const [pick,file] = field(t('Przywróć kopię albo zaimportuj konfigurację Node-RED'),'',{type:'file',accept:'application/json,.json'})
   const restore = button(t('Importuj plik'), async () => {
@@ -926,13 +925,13 @@ function renderBackup() {
       if (await save(JSON.parse(await file.files[0].text()),false)) {zoneId = null; view = 'zones';render()}
     } catch (error) {feedback(t(error.message),true)}
   },'primary')
-  const examples = box('blocks')
-  const [search,input] = field(t('Szukaj przykładów'),'',{type:'search'})
-  const empty = el('p',t('Brak pasujących przykładów.'),{class:'muted',hidden:''})
-  input.addEventListener('input', () => {
-    for (const item of examples.children) item.hidden = !matches(item.textContent,input.value)
-    empty.hidden = Boolean(examples.querySelector(':scope > :not([hidden])'))
-  })
+  return box('block',el('h3',t('Kopia konfiguracji')),box('row',download),pick,box('row',restore))
+}
+
+function renderConfigurationExamples() {
+  const examples = el('details')
+  examples.append(el('summary',t('Przykłady pełnej konfiguracji')))
+  const list = box('blocks')
   for (const [id,name,text] of [['basic',t('Przedpokój'),t('Czujnik ruchu, kontaktron i różna jasność za dnia i w nocy.')],
     ['shared-presence',t('Kuchnia i jadalnia'),t('Wspólna obecność między strefami i wiele lamp.')]]) {
     const demo = block(name,text)
@@ -943,11 +942,10 @@ function renderBackup() {
           if (await save(await request('examples/' + id),false)) {zoneId = null;view = 'zones';render()}
         } catch (error) {feedback(t(error.message),true)}
       })))
-    examples.append(demo)
+    list.append(demo)
   }
-  const guide = button(t('Otwórz przewodnik ze scenariuszami'),() => {view = 'guide';render()})
-  panel.append(box('row',download),pick,box('row',restore),el('h3',t('Przykłady')),box('row',guide),search,examples,empty)
-  return panel
+  examples.append(list)
+  return examples
 }
 
 function renderGuide() {
@@ -995,8 +993,36 @@ function renderGuide() {
     for (const example of examples.children) example.hidden = !matches(example.textContent,query.value)
     empty.hidden = Boolean(examples.querySelector(':scope > :not([hidden])'))
   })
-  panel.append(el('h3',t('Scenariusze oświetlenia')),search,examples,empty)
+  panel.append(el('h3',t('Scenariusze oświetlenia')),search,examples,empty,renderConfigurationExamples())
   return panel
+}
+
+function renderSimulationBackup(onImport) {
+  const backupPath = 'presence-simulation/history/backup'
+  const download = el('a',t('Pobierz kopię historii'),{class:'button',href:'api/' + backupPath,download:''})
+  const [backupLabel,backupFile] = field(t('Plik kopii historii symulacji'),'',{type:'file',accept:'application/json,.json'})
+  const importButton = button(t('Wczytaj historię'),async () => {
+    const file = backupFile.files[0]
+    if (!file) {feedback(t('Wybierz plik JSON.'),true);return}
+    if (file.size > 16 * 1024 * 1024) {feedback(t('Kopia historii przekracza 16 MiB.'),true);return}
+    importButton.disabled = true
+    try {
+      let backup
+      try {backup = JSON.parse(await file.text())}
+      catch {throw new Error('Nieprawidłowa kopia historii symulacji.')}
+      await request(backupPath,'POST',backup)
+      backupFile.value = ''
+      feedback(t('Wczytano historię symulacji.'))
+      await onImport?.()
+    } catch (error) {
+      feedback(t(error.message),true)
+    } finally {
+      importButton.disabled = false
+    }
+  })
+  return box('block',el('h3',t('Kopia historii symulacji')),
+    el('p',t('Wczytanie łączy nagrania i aktywność z ostatnich 14 dni z bieżącą historią.'),{class:'muted'}),
+    box('row',download),backupLabel,box('row',importButton))
 }
 
 const playbackResults = {
@@ -1196,28 +1222,6 @@ function renderSimulation() {
     try {show(await request('presence-simulation'));await loadChart()}
     catch (error) {issue.hidden = false;issue.textContent = t(error.message)}
   }
-  const backupPath = 'presence-simulation/history/backup'
-  const download = el('a',t('Pobierz kopię historii'),{class:'button',href:'api/' + backupPath,download:''})
-  const [backupLabel,backupFile] = field(t('Plik kopii historii symulacji'),'',{type:'file',accept:'application/json,.json'})
-  const importButton = button(t('Wczytaj historię'),async () => {
-    const file = backupFile.files[0]
-    if (!file) {feedback(t('Wybierz plik JSON.'),true);return}
-    if (file.size > 16 * 1024 * 1024) {feedback(t('Kopia historii przekracza 16 MiB.'),true);return}
-    importButton.disabled = true
-    try {
-      let backup
-      try {backup = JSON.parse(await file.text())}
-      catch {throw new Error('Nieprawidłowa kopia historii symulacji.')}
-      await request(backupPath,'POST',backup)
-      backupFile.value = ''
-      feedback(t('Wczytano historię symulacji.'))
-      await reload()
-    } catch (error) {
-      feedback(t(error.message),true)
-    } finally {
-      importButton.disabled = false
-    }
-  })
   refreshSimulation = show
   void reload()
   inventory().catch(() => {})
@@ -1228,9 +1232,7 @@ function renderSimulation() {
     box('block',el('h3',t('Wykres historii oświetlenia')),chartLabel,chartFilters,
       el('p',t('Paski pokazują nagrany czas świecenia. Znaczniki pokazują osobno zaplanowane przełączenia i polecenia symulacji.'),{class:'muted'}),
       chartLegend,chart,el('h3',t('Ostatnia aktywność symulacji')),activity),
-    box('block',el('h3',t('Kopia historii symulacji')),
-      el('p',t('Wczytanie łączy nagrania i aktywność z ostatnich 14 dni z bieżącą historią.'),{class:'muted'}),
-      box('row',download),backupLabel,box('row',importButton)),
+    renderSimulationBackup(reload),
     box('block',el('h3',t('Ustawienia symulacji')),recordLabel,
       el('small',t('Historia obejmuje do 14 dni. Dane pozostają w dodatku, a symulowane przełączenia nie trafiają do nagrania.')),
       el('p',t('Wybierz lampy, których używasz także bez ruchu, np. oświetlenie salonu. Lampy zewnętrzne, które zwykle reagują na ruch, pomiń lub nagrywaj osobno. Jeśli z zewnątrz widać pusty podjazd, ich nagłe włączenie może wyglądać nienaturalnie.')),
@@ -1424,7 +1426,7 @@ function cardBuilder(type, title, entityLists) {
 }
 
 function renderCards() {
-  const panel = section(t('Karty Home Assistant'))
+  const panel = section(t('Widżety'))
   const installation = el('p',t('Sprawdzanie zainstalowanych kart…'),{role:'status',class:'muted'})
   const resourceYaml = resources => resources.map(url => '- url: ' + url + '\n  type: module').join('\n')
   const {pre:resources,copy:copyResources} = yamlOutput(resourceYaml(
@@ -1539,21 +1541,25 @@ function renderCards() {
 
 const navigation = {
   virtualZones:['Strefy wirtualne','◇'],
-  zones:['Strefy','▤'], quick:['Szybkie sterowanie','⚡'], settings:['Ustawienia','⚙'],
-  backup:['Kopie i przykłady','⇩'], cards:['Karty Home Assistant','▦'], guide:['Przewodnik','?'], simulation:['Symulacja obecności','◴'],
+  zones:['Strefy','▤'], quick:['Dashboard','⚡'], cards:['Widżety','▦'],
+  simulation:['Symulacja obecności','◴'], settings:['Ustawienia','⚙'], guide:['Przewodnik','?'],
 }
 function render() {
   $('nav').setAttribute('aria-label',t('Widoki'))
   zoneList = report = refreshZoneLog = refreshQuick = refreshZoneControls = refreshGlobalControl = refreshSimulation = refreshVirtualZones = null
   for (const nav of document.querySelectorAll('[data-view]')) {
     const [label, icon] = navigation[nav.dataset.view]
-    nav.replaceChildren(el('span',icon,{'aria-hidden':'true',class:'nav-icon'}),document.createTextNode(t(label)))
+    nav.replaceChildren(el('span',icon,{'aria-hidden':'true',class:'nav-icon'}))
+    if (nav.dataset.view === 'guide') {
+      nav.setAttribute('aria-label',t(label))
+      nav.title = t(label)
+    } else nav.append(t(label))
     if (nav.dataset.view === view) nav.setAttribute('aria-current','page')
     else nav.removeAttribute('aria-current')
   }
   overview = box('row')
-  $('#overview').replaceChildren(el('h1',{zones:t('Sterowanie światłem'),quick:t('Szybkie sterowanie'),settings:t('Ustawienia'),backup:t('Konfiguracja'),cards:t('Karty'),guide:t('Przewodnik'),simulation:t('Symulacja obecności'),virtualZones:t('Strefy wirtualne')}[view]),overview)
-  $('#view').replaceChildren(({zones:renderZones,quick:renderQuick,settings:renderSettings,backup:renderBackup,cards:renderCards,guide:renderGuide,simulation:renderSimulation,virtualZones:renderVirtualZones})[view]())
+  $('#overview').replaceChildren(el('h1',{zones:t('Sterowanie światłem'),quick:t('Dashboard'),settings:t('Ustawienia'),cards:t('Widżety'),guide:t('Przewodnik'),simulation:t('Symulacja obecności'),virtualZones:t('Strefy wirtualne')}[view]),overview)
+  $('#view').replaceChildren(({zones:renderZones,quick:renderQuick,settings:renderSettings,cards:renderCards,guide:renderGuide,simulation:renderSimulation,virtualZones:renderVirtualZones})[view]())
   renderLive()
 }
 

@@ -55,7 +55,7 @@ Eine optionale Abwesenheitsentität erlaubt es, auf einen leeren Haushalt zu war
 
 ## Karten für das Home-Assistant-Dashboard
 
-1. Installiere unter **Home-Assistant-Karten** die Karten- und Integrationsdateien.
+1. Installiere unter **Widgets** die Karten- und Integrationsdateien.
 2. Klicke auf **Zu configuration.yaml hinzufügen** oder ergänze `automatic_lights:` selbst auf der obersten Ebene. Starte Home Assistant neu. Diese einmalige Einrichtung stellt den Karten von Administratoren Zonendaten über WebSocket bereit.
 3. Füge die aufgeführten URLs unter **Ressourcen** als JavaScript-Module hinzu. Kopiere anschließend das erzeugte YAML aus dem Panel oder verwende eines der Beispiele unten.
 

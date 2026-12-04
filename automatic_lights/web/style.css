@@ -33,6 +33,9 @@ button:disabled { opacity:.55; cursor:default; }
 .brand { min-width:0; justify-self:start; color:var(--ink); text-decoration:none; font-size:1.14rem; font-weight:760; }
 .brand span { color:var(--green); margin-right:.25rem; }
 nav { grid-column:1 / -1; display:flex; gap:.3rem; flex-wrap:wrap; }
+nav .nav-end { display:flex; gap:.3rem; margin-inline-start:auto; }
+nav [data-view="guide"] { min-inline-size:2.5rem; }
+nav [data-view="guide"] .nav-icon { margin:0; font-weight:750; }
 nav button { border-color:transparent; color:var(--soft); font-size:.9rem; }
 nav button[aria-current="page"] { color:var(--green); background:var(--active); }
 .connection-status { justify-self:end; display:flex; align-items:center; gap:.4rem; min-width:0; max-width:min(42vw,24rem); color:var(--warm); font-size:.8rem; }

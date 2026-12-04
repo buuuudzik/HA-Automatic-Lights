@@ -55,7 +55,7 @@ Una entidad de ausencia opcional permite esperar a que la casa esté vacía, por
 
 ## Tarjetas para el panel de Home Assistant
 
-1. En **Tarjetas de Home Assistant**, instala los archivos de las tarjetas y la integración.
+1. En **Widgets**, instala los archivos de las tarjetas y la integración.
 2. Pulsa **Añadir a configuration.yaml** o escribe `automatic_lights:` en el nivel principal del archivo. Reinicia Home Assistant. Esta configuración inicial pone los datos de las zonas a disposición de las tarjetas de administradores mediante WebSocket.
 3. Añade las URL indicadas de **Recursos** como módulos JavaScript. Después, pega el YAML generado por el panel o usa uno de los ejemplos siguientes.
 

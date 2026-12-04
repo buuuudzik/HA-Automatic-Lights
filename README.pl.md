@@ -61,7 +61,7 @@ Opcjonalna encja nieobecności pozwala uzależnić odtwarzanie od stanu pustego 
 
 ## Karty na dashboardzie Home Assistanta
 
-1. W panelu **Karty Home Assistant** zainstaluj pliki kart i integracji.
+1. W panelu **Widżety** zainstaluj pliki kart i integracji.
 2. Kliknij **Dopisz do configuration.yaml** lub ręcznie dodaj `automatic_lights:` na głównym poziomie pliku. Zrestartuj Home Assistant, aby włączyć integrację. Ta jednorazowa konfiguracja udostępnia kartom administratorów dane stref przez WebSocket.
 3. Dodaj podane adresy z sekcji **Zasoby** jako moduły JavaScript. Następnie wklej YAML wygenerowany w panelu lub użyj jednego z przykładów poniżej.
 

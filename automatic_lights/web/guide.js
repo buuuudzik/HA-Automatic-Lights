@@ -42,12 +42,12 @@ export const chapters = [
       'Abre una zona y compara el estado real y el esperado. Revisa cambios del sensor, el fin del tiempo de espera y los bloqueos. Busca decisiones, acciones manuales o errores en el historial, que guarda las últimas 50 entradas desde el arranque.'),
   ],
   [
-    localized('Karty i kopie zapasowe','Cards and backups','Karten und Sicherungen','Tarjetas y copias'),
+    localized('Widżety i kopie zapasowe','Widgets and backups','Widgets und Sicherungen','Widgets y copias'),
     localized(
-      'W Kartach Home Assistant skopiuj pliki, dopisz automatic_lights: do configuration.yaml i uruchom ponownie Home Assistant. Dodaj moduły JavaScript jako zasoby dashboardu, a potem skopiuj YAML karty. W Kopiach i przykładach pobierzesz pełną konfigurację do pliku. Import pełnego pliku zastępuje konfigurację, a przykład z przewodnika otwiera tylko szkic strefy.',
-      'In Home Assistant cards, copy the files, add automatic_lights: to configuration.yaml and restart Home Assistant. Register the JavaScript resources and copy the card YAML. Download the full configuration in Backups & examples. A full import replaces the configuration; a guide example opens a zone draft.',
-      'Kopiere unter Home-Assistant-Karten die Dateien, ergänze automatic_lights: in configuration.yaml und starte Home Assistant neu. Füge die JavaScript-Ressourcen und das Karten-YAML hinzu. Ein vollständiger Import ersetzt die Konfiguration; ein Beispiel im Leitfaden öffnet einen Zonenentwurf.',
-      'En Tarjetas de Home Assistant, copia los archivos, añade automatic_lights: a configuration.yaml y reinicia Home Assistant. Registra los recursos JavaScript y copia el YAML. Una importación completa sustituye la configuración; un ejemplo de la guía abre un borrador de zona.'),
+      'W Widżetach zainstaluj pliki kart i integracji, dodaj zasoby JavaScript i skopiuj YAML karty. W Ustawieniach znajdziesz kopie konfiguracji i historii symulacji. Scenariusze poniżej tworzą szkic strefy, a wczytanie przykładu pełnej konfiguracji zastępuje bieżącą konfigurację.',
+      'In Widgets, install the card and integration files, add the JavaScript resources and copy the card YAML. In Settings, find configuration and simulation history backups. The scenarios below create a zone draft. Loading a full example replaces the current configuration.',
+      'Installiere unter Widgets die Karten- und Integrationsdateien, füge die JavaScript-Ressourcen hinzu und kopiere das Karten-YAML. Die Einstellungen enthalten Sicherungen der Konfiguration und des Simulationsverlaufs. Die Szenarien unten erstellen einen Zonenentwurf. Ein vollständiges Beispiel ersetzt die aktuelle Konfiguration.',
+      'En Widgets, instala los archivos de las tarjetas y la integración, añade los recursos JavaScript y copia el YAML. En Ajustes encontrarás las copias de la configuración y del historial de simulación. Los escenarios crean un borrador de zona. Cargar un ejemplo completo sustituye la configuración actual.'),
   ],
 ]
 
