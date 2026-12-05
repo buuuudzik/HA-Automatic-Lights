@@ -72,7 +72,7 @@ class AutomaticLightsSimulation extends LitElement {
             ${source ? html`<dt>${labels.source}</dt><dd>${source}</dd>` : nothing}
             ${next ? html`<dt>${labels.next}</dt><dd>${next}</dd>` : nothing}
           </dl>` : nothing}
-          ${state && this.hass?.callWS ? html`
+          ${state && this.hass?.user?.is_admin && this.hass?.callWS ? html`
             <button type="button" ?disabled=${this.pending || state.phase === 'offline'}
               @click=${() => this.toggle(!state.requested)}>
               ${state.requested ? labels.disable : labels.enable}

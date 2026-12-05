@@ -851,6 +851,11 @@ class AutomaticLights extends LitElement {
           <div><h3>${zone.name || zone.id}</h3><span class="entity-id">${zone.id}</span></div></div>
         <span class=${`badge ${output.tone}`}><ha-icon icon="mdi:lightbulb-outline"></ha-icon>${output.label}</span>
       </header>
+      ${data.limited ? html`
+        <div class="entity-actions">${output.readings.map(reading=>this.entityControl(reading.id,
+          reading.name || reading.id,"lightbulb-outline"))}</div>
+        <span class="badge">${this.icon("robot-outline")}Automatyka strefy: ${zone.automationEnabled === true ? "aktywna" : zone.automationEnabled === false ? "nieaktywna" : "nieznana"}</span>
+      ` : html`
       ${output.on + output.off === 0 ? html`<p class="warning light-warning" role="status">${output.readings.length
         ? "Żadna z przypisanych lamp nie jest dostępna do sterowania."
         : "Do tej strefy nie przypisano żadnej lampy. Nie ma czym sterować."}</p>` : nothing}
@@ -919,6 +924,7 @@ class AutomaticLights extends LitElement {
         <ha-icon icon=${expanded ? "mdi:chevron-up" : "mdi:chevron-down"}></ha-icon>
       </button>
       ${expanded ? this.diagnostics(zone, now) : ""}
+          `}
     </article>`;
   }
 
@@ -956,9 +962,9 @@ class AutomaticLights extends LitElement {
               <div class="chips"><strong class=${`badge ${data.enabled ? "success" : ""}`}>${this.icon(data.enabled ? "robot-outline" : "robot-off-outline")}Skrypt ${data.enabled ? "aktywny" : "wyłączony"}</strong>
                 <span class="badge">${this.icon("floor-plan")}${data.zones.length} stref</span>
                 <span class="badge">${this.icon("lightbulb-on-outline")}${data.zones.filter((zone) => outputReading(zone).on > 0).length} stref ze światłem</span>
-                <span class="badge">${this.icon("shield-lock-outline")}${data.zones.filter((zone) =>
-                  list(zone.detectorSwitchOnGates).some((gate) => gate.valid !== true || gate.requiresNewMotion === true || gate.unlocked !== true)).length} stref z blokadami czujek</span></div>
-              <p>${data.reason || "Brak globalnego opisu."}</p>
+                ${data.limited ? nothing : html`<span class="badge">${this.icon("shield-lock-outline")}${data.zones.filter((zone) =>
+                  list(zone.detectorSwitchOnGates).some((gate) => gate.valid !== true || gate.requiresNewMotion === true || gate.unlocked !== true)).length} stref z blokadami czujek</span>`}</div>
+              ${data.limited ? nothing : html`<p>${data.reason || "Brak globalnego opisu."}</p>
               <p class="muted">Ostatnia istotna publikacja: ${this.date(data.at)}</p>
               <p class=${fresh.warning ? "warning" : "muted"} role=${fresh.warning ? "alert" : "status"}>${fresh.label}</p>
               <p class="muted">Publikacja tylko po zmianie · Brak nowych zapisów może oznaczać stabilny stan, nie awarię.</p>
@@ -966,7 +972,7 @@ class AutomaticLights extends LitElement {
                 <p class="muted">Wyzwalacz publikacji: ${this.trigger(data.trigger)}</p>
                 <p class="muted">Konfiguracja: ${data.configVersion ?? "nieznana"} · Wynik przebiegu: ${data.result ?? "brak"}</p>
               </details>
-              ${data.disabled ? html`<details><summary>Globalna encja wyłączająca</summary>${this.reading(data.disabled)}</details>` : ""}
+              ${data.disabled ? html`<details><summary>Globalna encja wyłączająca</summary>${this.reading(data.disabled)}</details>` : ""}`}
             </section>
             <label class="search">Szukaj strefy
               <input type="search" placeholder="Nazwa lub ID strefy" .value=${this.search}
@@ -990,7 +996,7 @@ class AutomaticLights extends LitElement {
               this.outputFilter === "all" ? "Brak stref pasujących do wyszukiwania." : "Brak stref pasujących do filtrów." :
               "Brak skonfigurowanych stref."}</p>` : ""}
           `}
-        <footer>Diagnostyka Node-RED · Sterowanie encjami w Home Assistant · Historia obejmuje tylko ostatnie zdarzenia</footer>
+        ${data?.limited ? nothing : html`<footer>Diagnostyka Node-RED · Sterowanie encjami w Home Assistant · Historia obejmuje tylko ostatnie zdarzenia</footer>`}
         </div>
       </div>
     </ha-card>`;
