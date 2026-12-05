@@ -1,4 +1,6 @@
 export const messages = {
+  "Widżety tylko dla administratorów": ["Widgets for administrators only", "Widgets nur für Administratoren", "Widgets solo para administradores"],
+  "Po wyłączeniu zwykli użytkownicy widzą stan lamp zgodnie z uprawnieniami Home Assistanta.": ["When off, other users can see light status according to their Home Assistant permissions.", "Wenn deaktiviert, sehen andere Nutzer den Lichtstatus gemäß ihren Home-Assistant-Berechtigungen.", "Al desactivarlo, los demás usuarios ven el estado de las luces según sus permisos de Home Assistant."],
   "O aplikacji Automatic Lights": ["About Automatic Lights", "Über Automatic Lights", "Acerca de Automatic Lights"],
   "Wersja": ["Version", "Version", "Versión"],
   "Steruje oświetleniem na podstawie obecności, ruchu i jasności.": ["Controls lights using presence, motion and brightness.", "Steuert Licht anhand von Anwesenheit, Bewegung und Helligkeit.", "Controla las luces según la presencia, el movimiento y la luminosidad."],

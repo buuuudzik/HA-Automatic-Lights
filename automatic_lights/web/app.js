@@ -820,6 +820,11 @@ function renderSettings() {
     describeField(input, helperHelp[role])
     helpers.append(box('stack',wrap,create))
   }
+  const widgetAccess = el('input',null,{type:'checkbox',id:'widgets-admin-only'})
+  widgetAccess.checked = draft.widgetsAdminOnly === true
+  widgetAccess.addEventListener('change',()=>{draft.widgetsAdminOnly = widgetAccess.checked})
+  panel.append(box('row',widgetAccess,el('label',t('Widżety tylko dla administratorów'),{for:widgetAccess.id})))
+  describeField(widgetAccess,'Po wyłączeniu zwykli użytkownicy widzą stan lamp zgodnie z uprawnieniami Home Assistanta.')
   const action = button(t('Zapisz ustawienia'), async () => {if (await save(draft)) render()}, 'primary')
   panel.append(box('row',control),el('p',t("Zatrzymuje automatyczne komendy we wszystkich strefach. Ręczne sterowanie lampami nadal działa."),{class:'muted'}),
     el('h3',t('Ustawienia wspólne dla stref')),el('p',t("Strefy mogą nadpisać te wartości. Domyślnie pozostawia opcję nieustawioną. W strefie oznacza to dziedziczenie wartości globalnej."),{class:'muted'}),

@@ -104,8 +104,8 @@ export async function startCardBridge(runtime, directory) {
     }
     response.writeHead(200, {'Content-Type':'application/x-ndjson'})
     let last
-    const unsubscribe = runtime.subscribe(({connected, summary, simulation}) => {
-      const current = JSON.stringify(connected && summary ? {...summary,simulation:{
+    const unsubscribe = runtime.subscribe(({connected, summary, simulation, widgetsAdminOnly}) => {
+      const current = JSON.stringify(connected && summary ? {...summary,widgetsAdminOnly,simulation:{
         requested:simulation.requested,phase:simulation.phase,source:simulation.source,next:simulation.next,
       }} : null)
       if (current === last) return

@@ -64,7 +64,7 @@ function start(connection, stream) {
         zones: stream.summary.zones.map(zone => changes.get(zone.id) ?? zone),
       };
     }
-    stream.error = null;
+    stream.error = message.accessDenied ? "Widżety Automatic Lights są dostępne tylko dla administratorów." : null;
     update();
   }
 

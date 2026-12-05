@@ -71,6 +71,7 @@ function entities(list, label, grouped = true) {
 export function validateConfig(config) {
   ensure(record(config) && typeof config.version === 'string', 'version')
   settings(config.settings, 'settings')
+  if ('widgetsAdminOnly' in config) ensure(typeof config.widgetsAdminOnly === 'boolean', 'widgetsAdminOnly')
   entities(config.entitiesConfig, 'entitiesConfig')
   ensure(record(config.timeTriggersIndex), 'timeTriggersIndex')
   ensure(Array.isArray(config.zones) && config.zones.length <= 200 && unique(config.zones, zone => zone?.id), 'zones')

@@ -57,13 +57,22 @@ async def async_setup(hass, config):
         message_id = msg["id"]
 
         previous = None
+        denied = False
 
         def forward(message):
-            nonlocal previous
+            nonlocal previous, denied
             if not connection.user.is_admin:
+                if summary and summary.get("widgetsAdminOnly") is True:
+                    if not denied:
+                        denied = True
+                        previous = None
+                        connection.send_message(websocket_api.event_message(
+                            message_id, {"summary": None, "accessDenied": True}
+                        ))
+                    return
                 public = _card_summary(summary, connection.user.permissions.check_entity)
                 if public is None:
-                    if previous is None and "summary" not in message:
+                    if not denied and previous is None and "summary" not in message:
                         return
                 elif previous is not None and all(
                     public[key] == previous[key] for key in ("zones", "enabled", "simulation")
@@ -71,6 +80,7 @@ async def async_setup(hass, config):
                     return
                 message = {"summary": public}
                 previous = public
+                denied = False
             connection.send_message(websocket_api.event_message(message_id, message))
 
         def unsubscribe():
