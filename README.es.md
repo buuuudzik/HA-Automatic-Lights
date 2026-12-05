@@ -4,6 +4,8 @@
 
 [![Añadir el repositorio de aplicaciones a My Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fbuuuudzik%2FHA-Automatic-Lights)
 
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/buuuudzik)
+
 **Iluminación automática con decisiones que puedes revisar.** Automatic Lights es un complemento de Home Assistant que controla las luces según el movimiento, la presencia, las puertas y la luz diurna. Cada zona tiene sus propias reglas. En el panel puedes ver los avisos de los sensores, cuándo debería apagarse una luz y qué condición bloqueó un comando.
 
 ![Vista de zona con presencia, estado de la luz y último comando](screenshots/zones.png)

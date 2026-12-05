@@ -10,6 +10,7 @@ RUN npm run build
 
 FROM node:24-alpine
 WORKDIR /app
+COPY config.yaml ./
 COPY --from=build /app/core.mjs ./
 COPY --from=build /app/node_modules/yaml ./node_modules/yaml
 COPY *.mjs ./
