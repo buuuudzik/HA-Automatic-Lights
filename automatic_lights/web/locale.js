@@ -1,4 +1,5 @@
 import {decisions, messages} from './translations.js'
+import {diagnosticText} from './diagnostic-text.js'
 
 export const languages = {en:'English', pl:'Polski', de:'Deutsch', es:'Español'}
 const key = 'automatic-lights:language'
@@ -41,8 +42,10 @@ export function setPreference(value) {
 
 const translated = values => values?.[{en:0,de:1,es:2}[language]] ?? values?.[0]
 
-export const t = value => language === 'pl' ? value : translated(messages[value]) ?? value
+export const t = value => language === 'pl' ? value : translated(messages[value]) ?? diagnosticText(value, language)
 
 export function decisionLabel(code, detail) {
-  return language === 'pl' ? detail : translated(decisions[code]) ?? t(detail)
+  if (language === 'pl') return detail
+  const text = diagnosticText(detail, language)
+  return text !== detail ? text : translated(decisions[code]) ?? t(detail)
 }

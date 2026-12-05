@@ -1,4 +1,11 @@
 export const messages = {
+  "light.przyklad": ["light.example", "light.beispiel", "light.ejemplo"],
+  "zone.kuchnia": ["zone.kitchen", "zone.kueche", "zone.cocina"],
+  "zone.kuchnia, zone.jadalnia": ["zone.kitchen, zone.dining_room", "zone.kueche, zone.esszimmer", "zone.cocina, zone.comedor"],
+  "input_boolean.symulacja_obecnosci": ["input_boolean.presence_simulation", "input_boolean.anwesenheitssimulation", "input_boolean.simulacion_presencia"],
+  "group.domownicy": ["group.household", "group.haushalt", "group.familia"],
+  "Strefa": ["Zone", "Zone", "Zona"],
+  "Zapisz": ["Save", "Speichern", "Guardar"],
   "O aplikacji Automatic Lights": ["About Automatic Lights", "Über Automatic Lights", "Acerca de Automatic Lights"],
   "Wersja": ["Version", "Version", "Versión"],
   "Steruje oświetleniem na podstawie obecności, ruchu i jasności.": ["Controls lights using presence, motion and brightness.", "Steuert Licht anhand von Anwesenheit, Bewegung und Helligkeit.", "Controla las luces según la presencia, el movimiento y la luminosidad."],

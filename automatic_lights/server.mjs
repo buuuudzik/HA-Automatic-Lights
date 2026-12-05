@@ -14,7 +14,7 @@ const appVersion = readFile(new URL('./config.yaml', import.meta.url), 'utf8')
 const root = fileURLToPath(new URL('.', import.meta.url))
 const contentTypes = {html:'text/html; charset=utf-8', js:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8', json:'application/json; charset=utf-8'}
 const assets = new Map([['/', 'web/index.html'], ['/app.js', 'web/app.js'], ['/style.css','web/style.css'], ['/card-demo.js','web/card-demo.js'], ['/duration-presets.js','web/duration-presets.js'], ['/duration-picker.js','web/duration-picker.js'], ['/locale.js','web/locale.js'], ['/translations.js','web/translations.js'],
-  ['/guide.js','web/guide.js'], ['/api/examples/basic','examples/basic.json'], ['/api/examples/shared-presence','examples/shared-presence.json']])
+  ['/diagnostic-text.js','web/diagnostic-text.js'], ['/guide.js','web/guide.js'], ['/api/examples/basic','examples/basic.json'], ['/api/examples/shared-presence','examples/shared-presence.json']])
 const cardPath = /^\/cards\/(?:automatic-lights\.js|automatic-light-zone\.js|automatic-lights-simulation\.js|chunks\/[a-zA-Z0-9-]+\.js)$/
 const defaultCardsDirectory = '/homeassistant/www/automatic-lights-app'
 const cardSource = join(root, 'web/cards')
