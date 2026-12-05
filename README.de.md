@@ -4,6 +4,8 @@
 
 [![App-Repository zu My Home Assistant hinzufügen](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fbuuuudzik%2FHA-Automatic-Lights)
 
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/buuuudzik)
+
 **Automatische Beleuchtung mit nachvollziehbaren Entscheidungen.** Automatic Lights ist ein Home-Assistant-Add-on, das Licht anhand von Bewegung, Anwesenheit, Türen und Tageslicht steuert. Jede Zone hat ihre eigenen Regeln. Im Panel siehst du die Sensormeldungen, den vorgesehenen Ausschaltzeitpunkt und die Bedingungen, die einen Befehl blockieren.
 
 ![Zonenübersicht mit Anwesenheit, Lichtzustand und letztem Befehl](screenshots/zones.png)

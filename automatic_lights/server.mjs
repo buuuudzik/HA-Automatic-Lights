@@ -9,6 +9,10 @@ import {createRuntime} from './runtime.mjs'
 import {createDiscovery} from './discovery.mjs'
 import {registerDashboardResources, watchDashboardResources} from './dashboard-resources.mjs'
 
+const appVersion = readFile(new URL('./config.yaml', import.meta.url), 'utf8')
+  .then(config => config.match(/^version:\s*["']?([\w.+-]+)/m)?.[1] ?? null)
+  .catch(() => null)
+
 const root = fileURLToPath(new URL('.', import.meta.url))
 const contentTypes = {html:'text/html; charset=utf-8', js:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8', json:'application/json; charset=utf-8'}
 const assets = new Map([['/', 'web/index.html'], ['/app.js', 'web/app.js'], ['/style.css','web/style.css'], ['/card-demo.js','web/card-demo.js'], ['/duration-presets.js','web/duration-presets.js'], ['/duration-picker.js','web/duration-picker.js'], ['/locale.js','web/locale.js'], ['/translations.js','web/translations.js'],
@@ -157,6 +161,7 @@ export function createApp(runtime, {ingress = '172.30.32.2', cardsDirectory = de
     const result = (status, value) => send(status, JSON.stringify(value))
     if (request.socket.remoteAddress !== ingress) return result(403, {error:'Brak dostępu'})
     try {
+      if (method === 'GET' && pathname === '/api/version') return result(200,{version:await appVersion})
       if (method === 'GET' && pathname === '/api/live') {
         if (streams.size >= 16) return result(503, {error:'Za dużo otwartych paneli'})
         response.writeHead(200, {'Content-Type':'text/event-stream','Cache-Control':'no-cache','X-Accel-Buffering':'no'})

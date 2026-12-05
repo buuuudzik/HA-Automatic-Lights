@@ -4,6 +4,8 @@
 
 [![Add app repository to My Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fbuuuudzik%2FHA-Automatic-Lights)
 
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/buuuudzik)
+
 **Automatic lighting you can troubleshoot.** Automatic Lights is a Home Assistant add-on that controls lights using motion, presence, doors, and daylight. Each zone has its own rules. The panel shows what the sensors reported, when a light should turn off, and which condition blocked a command.
 
 ![Automatic Lights zone panel with presence, light state, and the last command](screenshots/en/zones.png)

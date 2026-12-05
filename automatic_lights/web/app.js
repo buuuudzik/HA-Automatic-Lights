@@ -3,6 +3,15 @@ import {durationPresets, defaultDurationPresets} from './duration-presets.js'
 import {language, preference, languages, setPreference, syncLanguage, t, decisionLabel} from './locale.js'
 import {chapters, scenarios} from './guide.js'
 
+let aboutVersion = '—'
+void fetch('./api/version').then(async response => {
+  if (!response.ok) return
+  const {version} = await response.json()
+  if (typeof version !== 'string' || !version) return
+  aboutVersion = version
+  for (const field of document.querySelectorAll('[data-app-version]')) field.textContent = version
+}).catch(() => {})
+
 const $ = selector => document.querySelector(selector)
 const clone = value => structuredClone(value)
 let saved, live, stream, view = 'zones', zoneId, editing = false, report, zoneList, overview, busy = false
@@ -823,7 +832,13 @@ function renderSettings() {
       if (await save(JSON.parse(input.value))) {zoneId = null;render()}
     } catch (error) {feedback(t(error.message),true)}
   }))
-  panel.append(advanced,renderConfigurationBackup(),renderSimulationBackup())
+  panel.append(advanced,renderConfigurationBackup(),renderSimulationBackup(),
+    box('about-panel',
+      el('h3',t('O aplikacji Automatic Lights')),
+      box('about-version muted',el('span',t('Wersja') + ' '),el('span',aboutVersion,{'data-app-version':''})),
+      el('p',t('Steruje oświetleniem na podstawie obecności, ruchu i jasności.')),
+      el('p',t('Jeśli aplikacja Ci się przydaje, możesz wesprzeć jej rozwój.'),{class:'muted'}),
+      el('a','Buy me a coffee',{class:'coffee-link',href:'https://buymeacoffee.com/buuuudzik',target:'_blank',rel:'noopener noreferrer'})))
   return panel
 }
 
