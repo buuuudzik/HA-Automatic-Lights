@@ -1,6 +1,6 @@
 name: Automatic Lights
 url: https://github.com/buuuudzik/HA-Automatic-Lights
-version: "0.1.43"
+version: "0.1.44"
 slug: automatic_lights
 description: Presence-based lighting with per-zone rules and live diagnostics
 arch:

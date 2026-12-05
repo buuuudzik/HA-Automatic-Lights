@@ -78,7 +78,9 @@ function start(connection, stream) {
       stream.summary = null;
       stream.error = error.code === "unknown_command"
         ? "Włącz integrację Automatic Lights w Home Assistant."
-        : error.message || "Brak dostępu do stanu Automatic Lights.";
+        : error.code === "unauthorized" || /^unauthorized[.!]?$/i.test(error.message ?? "")
+          ? "Home Assistant odmówił subskrypcji. Sprawdź wersję integracji w zakładce Widżety i zrestartuj Home Assistant Core po aktualizacji."
+          : error.message || "Brak dostępu do stanu Automatic Lights.";
       update();
       retry = setTimeout(subscribe, 10000);
     }

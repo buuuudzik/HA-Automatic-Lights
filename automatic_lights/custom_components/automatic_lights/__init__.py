@@ -50,6 +50,12 @@ async def async_setup(hass, config):
                     broadcast({"summary": None})
                 await asyncio.sleep(2)
 
+    @websocket_api.websocket_command({"type": "automatic_lights/widget_info"})
+    @callback
+    def widget_info(hass, connection, msg):
+        """Report which dashboard access protocol is running in Home Assistant."""
+        connection.send_result(msg["id"], {"accessVersion": 1})
+
     @websocket_api.websocket_command({"type": "automatic_lights/subscribe"})
     @callback
     def subscribe(hass, connection, msg):
@@ -131,6 +137,7 @@ async def async_setup(hass, config):
             await asyncio.gather(task, return_exceptions=True)
 
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop)
+    websocket_api.async_register_command(hass, widget_info)
     websocket_api.async_register_command(hass, subscribe)
     websocket_api.async_register_command(hass, set_simulation)
     return True

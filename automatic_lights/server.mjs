@@ -17,6 +17,9 @@ const assets = new Map([['/', 'web/index.html'], ['/app.js', 'web/app.js'], ['/s
   ['/guide.js','web/guide.js'], ['/api/examples/basic','examples/basic.json'], ['/api/examples/shared-presence','examples/shared-presence.json']])
 const cardPath = /^\/cards\/(?:automatic-lights\.js|automatic-light-zone\.js|automatic-lights-simulation\.js|chunks\/[a-zA-Z0-9-]+\.js)$/
 const defaultCardsDirectory = '/homeassistant/www/automatic-lights-app'
+const defaultIntegrationDirectory = '/homeassistant/custom_components/automatic_lights'
+const integrationSource = join(root,'custom_components/automatic_lights')
+const integrationFiles = ['manifest.json','__init__.py']
 const cardSource = join(root, 'web/cards')
 const cardModules = ['automatic-lights.js','automatic-light-zone.js','automatic-lights-simulation.js']
 const maxConfigBytes = 2 * 1024 * 1024
@@ -40,7 +43,7 @@ async function cardFiles() {
   return [...cardModules, ...chunks.map(name => 'chunks/' + name)]
 }
 
-async function cardStatus(directory) {
+async function cardStatus(directory,integrationDirectory,probeIntegration) {
   const files = await cardFiles()
   const hash = createHash('sha256')
   let present = 0
@@ -57,7 +60,27 @@ async function cardStatus(directory) {
     }
   }
   const version = hash.digest('hex').slice(0,12)
+  const installed = await Promise.all(integrationFiles.map(async file => {
+    try {
+      const expected = await readFile(join(integrationSource,file))
+      return (await readFile(join(integrationDirectory,file))).equals(expected) ? 'current' : 'outdated'
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error
+      return 'missing'
+    }
+  }))
+  const integrationState = installed.every(state=>state==='current') ? 'current' :
+    installed.every(state=>state==='missing') ? 'missing' : 'outdated'
+  let coreState = 'unknown'
+  if (probeIntegration && integrationState === 'current') {
+    try {
+      coreState = (await probeIntegration()).accessVersion === 1 ? 'current' : 'restart'
+    } catch (error) {
+      if (error.code === 'unknown_command') coreState = 'restart'
+    }
+  }
   return {
+    integrationState,coreState,
     state:matches === files.length ? 'current' : present ? 'outdated' : 'missing',
     resources:cardModules.map(file => '/local/automatic-lights-app/' + file + '?v=' + version),
   }
@@ -72,8 +95,22 @@ async function installCards(directory) {
 
 async function installIntegration(directory) {
   await mkdir(directory, {recursive:true})
-  for (const file of ['manifest.json','__init__.py']) {
-    await copyFile(join(root,'custom_components/automatic_lights',file), join(directory,file))
+  for (const file of integrationFiles) {
+    await copyFile(join(integrationSource,file), join(directory,file))
+  }
+}
+
+export async function refreshInstalledCards(cardsDirectory,integrationDirectory) {
+  const installed = await Promise.all([cardsDirectory,integrationDirectory].map(async path=>{
+    try {return (await stat(path)).isDirectory()}
+    catch (error) {
+      if (error.code !== 'ENOENT') throw error
+      return false
+    }
+  }))
+  if (installed.some(Boolean)) {
+    await installIntegration(integrationDirectory)
+    await installCards(cardsDirectory)
   }
 }
 
@@ -134,7 +171,7 @@ export async function startCardBridge(runtime, directory) {
 }
 
 export function createApp(runtime, {ingress = '172.30.32.2', cardsDirectory = defaultCardsDirectory,
-  integrationDirectory = '/homeassistant/custom_components/automatic_lights',
+  integrationDirectory = defaultIntegrationDirectory, probeIntegration,
   haConfiguration = '/homeassistant/configuration.yaml'} = {}) {
   const streams = new Set()
   let configurationWrite = Promise.resolve()
@@ -206,7 +243,7 @@ export function createApp(runtime, {ingress = '172.30.32.2', cardsDirectory = de
         return result(200, {ok:true})
       }
       if (method === 'GET' && pathname === '/api/cards/status') {
-        return result(200, await cardStatus(cardsDirectory))
+        return result(200, await cardStatus(cardsDirectory,integrationDirectory,probeIntegration))
       }
       if (pathname === '/api/cards/integration-config') {
         if (method === 'GET') return result(200, await integrationConfigStatus(haConfiguration))
@@ -221,7 +258,7 @@ export function createApp(runtime, {ingress = '172.30.32.2', cardsDirectory = de
         await json(request)
         await installCards(cardsDirectory)
         await installIntegration(integrationDirectory)
-        return result(200, await cardStatus(cardsDirectory))
+        return result(200, await cardStatus(cardsDirectory,integrationDirectory,probeIntegration))
       }
       const file = method === 'GET' && (assets.get(pathname) || (cardPath.test(pathname) && 'web' + pathname))
       if (file) return send(200, await readFile(join(root,file)), contentTypes[file.split('.').at(-1)])
@@ -246,15 +283,13 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       console.warn('Automatic Lights card bridge:',error.message)
     }
     try {
-      if ((await stat(defaultCardsDirectory)).isDirectory()) {
-        await installCards(defaultCardsDirectory)
-        await installIntegration('/homeassistant/custom_components/automatic_lights')
-      }
+      await refreshInstalledCards(defaultCardsDirectory,defaultIntegrationDirectory)
     } catch (error) {
       if (error.code !== 'ENOENT') console.warn('Automatic Lights cards:',error.message)
     }
   }
-  createApp(runtime, {ingress:dev ? '127.0.0.1' : undefined}).listen(8099, dev ? '127.0.0.1' : '0.0.0.0')
+  createApp(runtime, {ingress:dev ? '127.0.0.1' : undefined,
+    probeIntegration:()=>ha.call('automatic_lights/widget_info')}).listen(8099, dev ? '127.0.0.1' : '0.0.0.0')
   runtime.start()
   async function stop() { bridge?.close(); await runtime.stop(); process.exit(0) }
   process.once('SIGTERM',stop)

@@ -71,7 +71,7 @@ Opcjonalna encja nieobecności pozwala uzależnić odtwarzanie od stanu pustego 
 2. Kliknij **Dopisz do configuration.yaml** lub ręcznie dodaj `automatic_lights:` na głównym poziomie pliku. Zrestartuj Home Assistant, aby włączyć integrację. Ta jednorazowa konfiguracja udostępnia kartom dane przez WebSocket. Konta bez uprawnień administratora widzą strefy i lampy zgodnie ze swoimi uprawnieniami w Home Assistant. Szczegółowa diagnostyka i sterowanie symulacją są dostępne dla administratorów.
 3. Dodaj podane adresy z sekcji **Zasoby** jako moduły JavaScript. Następnie wklej YAML wygenerowany w panelu lub użyj jednego z przykładów poniżej.
 
-**Karta symulacji obecności** pokazuje stan odtwarzania, dzień nagrania i godzinę następnego przełączenia. Administrator może włączyć lub wyłączyć symulację. Po aktualizacji zainstaluj ponownie pliki kart i integracji, a następnie zrestartuj Home Assistant.
+**Karta symulacji obecności** pokazuje stan odtwarzania, dzień nagrania i godzinę następnego przełączenia. Administrator może włączyć lub wyłączyć symulację. Po aktualizacji sprawdź zakładkę **Widżety**. Pokazuje stan plików oraz wersji integracji wczytanej przez Core. Jeśli wymaga wczytania, zrestartuj Home Assistant Core.
 
 ```yaml
 type: custom:automatic-lights-simulation

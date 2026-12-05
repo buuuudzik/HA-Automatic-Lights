@@ -1466,15 +1466,24 @@ function renderCards() {
   const resourceYaml = resources => resources.map(url => '- url: ' + url + '\n  type: module').join('\n')
   const {pre:resources,copy:copyResources} = yamlOutput(resourceYaml(
     ['automatic-lights.js','automatic-light-zone.js','automatic-lights-simulation.js'].map(file => '/local/automatic-lights-app/' + file)))
-  function showCardStatus({state, resources: urls}) {
+  const integrationStatus = el('p',null,{role:'status',class:'muted'})
+  function showCardStatus({state,integrationState,coreState,resources:urls}) {
     installation.textContent = t({
       current:'Zainstalowane pliki kart są aktualne.',
       outdated:'Zainstalowane pliki kart są nieaktualne lub niekompletne.',
       missing:'Pliki kart nie są jeszcze zainstalowane.',
     }[state])
+    integrationStatus.textContent = t({
+      missing:'Zainstaluj pliki integracji Automatic Lights.',
+      outdated:'Zaktualizuj pliki integracji Automatic Lights.',
+      current:coreState === 'current' ? 'Home Assistant używa aktualnej integracji Automatic Lights.' :
+        coreState === 'restart' ? 'Sprawdź wpis automatic_lights: w configuration.yaml i zrestartuj Home Assistant Core, aby wczytać integrację.' :
+          'Nie udało się potwierdzić wersji integracji uruchomionej w Home Assistant.',
+    }[integrationState] ?? '')
+    integrationStatus.classList.toggle('error',integrationState === 'outdated' || coreState === 'restart')
     installation.classList.toggle('error',state === 'outdated')
-    install.textContent = t(state === 'outdated' ? 'Zaktualizuj karty' :
-      state === 'current' ? 'Zainstaluj ponownie' : 'Zainstaluj karty i integrację')
+    install.textContent = t(state === 'outdated' || integrationState === 'outdated' ? 'Zaktualizuj karty' :
+      state === 'current' && integrationState === 'current' ? 'Zainstaluj ponownie' : 'Zainstaluj karty i integrację')
     resources.textContent = resourceYaml(urls)
   }
   const install = button(t('Zainstaluj karty i integrację'), async () => {
@@ -1553,11 +1562,11 @@ function renderCards() {
     configStatus.classList.add('error')
     configStatus.textContent = t('Nie udało się sprawdzić configuration.yaml. Możesz dodać wpis ręcznie.')
   })
-  integrationYaml.querySelector('h3').after(el('p',t('Dopisz wpis przyciskiem lub skopiuj go do głównego poziomu configuration.yaml. Po dodaniu zrestartuj Home Assistant. Integracja udostępnia dane stref kartom administratorów przez WebSocket.')),configStatus,box('row',addIntegration))
+  integrationYaml.querySelector('h3').after(el('p',t('Dopisz wpis przyciskiem lub skopiuj go do głównego poziomu configuration.yaml. Po dodaniu zrestartuj Home Assistant. Widżety udostępniają strefy zgodnie z uprawnieniami konta Home Assistant.')),configStatus,box('row',addIntegration))
   const setup = el('section',null,{id:'card-setup','aria-label':t('Instrukcja uruchomienia karty')})
   const steps = el('ol',null,{class:'card-setup'})
   const installStep = el('li')
-  installStep.append(box('block',el('h3',t('Skopiuj pliki kart i integracji')),box('row',install,refreshStatus),installation))
+  installStep.append(box('block',el('h3',t('Skopiuj pliki kart i integracji')),box('row',install,refreshStatus),installation,integrationStatus))
   const integrationStep = el('li')
   integrationStep.append(integrationYaml)
   const resourcesStep = el('li')
