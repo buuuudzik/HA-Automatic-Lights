@@ -396,9 +396,25 @@ function outputSchedule(item) {
   return details
 }
 
-function entityFields(group, item) {
+function entityFields(group, item, zone) {
   const fields = box('fields')
-  setField(fields, t('ID encji'), item, 'id', {list:'entity-list', placeholder:'light.przyklad'})
+  const helperRole = group === 'duration' || group === 'disabled'
+  const identity = helperRole ? box('stack') : fields
+  const placeholder = group === 'duration' ? 'input_number.' : group === 'disabled' ? 'input_boolean.' : 'light.przyklad'
+  const entity = setField(identity,t('ID encji'),item,'id',{list:'entity-list',placeholder})
+  if (helperRole) {
+    const create = createEntityButton(group,id => {
+      if (entity.value.trim()) return
+      entity.value = id
+      entity.dispatchEvent(new Event('input',{bubbles:true}))
+      entity.focus()
+    },zone)
+    const update = () => {create.hidden=Boolean(entity.value.trim())}
+    entity.addEventListener('input',update)
+    update()
+    identity.append(box('row',create))
+    fields.append(identity)
+  }
   if (groups[group] && item.name !== group) setField(fields, t('Nazwa'), item, 'name')
   if (group === 'presenceDetectors') {
     setField(fields, t('Czas czujnika (s)'), item, 'duration', {type:'number', min:0, step:'any'})
@@ -528,7 +544,7 @@ function editor(zone = currentZone()) {
           const subtitle = el('small')
           const remove = button(t('Usuń encję'), () => change(items.filter(entry => entry !== item)), 'danger')
           const header = box('zone-entity-header',box('zone-entity-identity',heading,subtitle),remove)
-          const row = box('zone-entity',header,entityFields(key,item))
+          const row = box('zone-entity',header,entityFields(key,item,draft))
           function updateHeading() {
             const name = item.name && item.name !== key && item.name !== t('Encja') ? item.name : ''
             heading.textContent = name || item.id || t('Encja')
@@ -542,7 +558,7 @@ function editor(zone = currentZone()) {
           groupBody.append(row)
         }
         const groupActions = box('row')
-        if (['disabled','duration'].includes(key) && items.every(item => !item.id)) {
+        if (['disabled','duration'].includes(key) && !items.length) {
           groupActions.append(createEntityButton(key,id => change([{id,name:key}]),draft))
         }
         if (groups[key] || !items.length) groupActions.append(button(t('Dodaj encję'), () => {
