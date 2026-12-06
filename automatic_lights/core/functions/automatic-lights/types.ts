@@ -12,7 +12,7 @@ export type DecisionCode =
   | "sun_override_ended"
   | "presence_on" | "door_opened" | "quick_off_recovery"
   | "duration_unlocked" | "presence_expired" | "presence_unknown"
-  | "door_event_without_opening" | "detector_switch_on_gate";
+  | "door_event_without_opening" | "detector_switch_on_gate" | "motion_confirmation";
 
 export type EvaluationTrigger = {
   type: "init" | "schedule" | "state_changed" | "direct" | "command";

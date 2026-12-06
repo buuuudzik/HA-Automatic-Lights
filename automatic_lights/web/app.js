@@ -396,6 +396,39 @@ function outputSchedule(item) {
   return details
 }
 
+function motionConfirmationFields(item,zone) {
+  const panel = box('stack zone-color-settings')
+  const toggle = el('input',null,{type:'checkbox'})
+  toggle.checked = Boolean(item.motionConfirmation)
+  const label = el('label',t('Czekaj na potwierdzenie ruchu'),{class:'check'})
+  label.prepend(toggle)
+  const controls = box('fields')
+  function renderRule() {
+    controls.replaceChildren()
+    const rule = item.motionConfirmation
+    controls.hidden = !rule
+    if (!rule) return
+    const role = zone.entitiesConfig.find(entity=>entity.name==='presenceDetectors')
+    const detectors = (role?.array ?? (role ? [role] : [])).filter(entity=>entity.id && entity.canSwitchOn!==false)
+    const choices = [['',t('Dowolna czujka włączająca światło')],...detectors.map(entity=>[entity.id,entity.name+' · '+entity.id])]
+    if (rule.detectorId && !choices.some(([id])=>id===rule.detectorId)) choices.push([rule.detectorId,rule.detectorId])
+    const [sensor,input] = selectField(t('Czujka potwierdzająca ruch'),rule.detectorId,choices)
+    input.addEventListener('change',()=>{if (input.value) rule.detectorId=input.value; else delete rule.detectorId})
+    controls.append(sensor)
+    for (const [key,label,min] of [['continuousSeconds','Ciągły ruch (s)',1],['repeatSeconds','Okno na ponowny ruch (s)',0],['gapSeconds','Ignoruj przerwy do (s)',0]]) {
+      setField(controls,t(label),rule,key,{type:'number',min,max:3600,required:''})
+    }
+  }
+  toggle.addEventListener('change',()=>{
+    if (toggle.checked) item.motionConfirmation={continuousSeconds:60,repeatSeconds:60,gapSeconds:5}
+    else delete item.motionConfirmation
+    renderRule()
+  })
+  renderRule()
+  panel.append(label,el('small',t('Dotyczy tylko tej lampy. Ustaw okno ponownego ruchu na 0, aby wymagać ciągłego ruchu.'),{class:'field-help'}),controls)
+  return panel
+}
+
 function entityFields(group, item, zone) {
   const fields = box('fields')
   const helperRole = group === 'duration' || group === 'disabled'
@@ -443,7 +476,7 @@ function entityFields(group, item, zone) {
       if (Object.keys(color).length) item.color = color
       else delete item.color
     })
-    return box('stack', fields, box('zone-color-settings',el('h4',t('Kolor i jasność')),colors,outputSchedule(item)))
+    return box('stack', fields, box('zone-color-settings',el('h4',t('Kolor i jasność')),colors,outputSchedule(item)),motionConfirmationFields(item,zone))
   } else {
     const wrap = el('label', t('Odwróć stan'), {class:'check'})
     const input = el('input',null,{type:'checkbox'})

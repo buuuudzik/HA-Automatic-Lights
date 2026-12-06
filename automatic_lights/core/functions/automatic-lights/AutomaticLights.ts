@@ -148,6 +148,9 @@ export class AutomaticLights {
     type: "direct", entityId: null, oldState: null, newState: null,
   };
   private detectorPresence = new Map<string, DetectorPresence>();
+  private motionConfirmations = new Map<string, {
+    since: number; endedAt: number | null; repeated: boolean; allowed: boolean;
+  }>();
   private colorSchedules = new WeakMap<LightColorScheduleEntry[], (LightColorScheduleEntry & { minute: number })[]>();
 
   constructor(
@@ -289,6 +292,7 @@ export class AutomaticLights {
     const commands: LightCommand[] = [];
     const described = zones.map((zone) => {
       const door = doorOpenings.get(zone.id);
+      this.trackMotionConfirmation(zone);
       const decision = this.decideZone(zone, recoveries.has(zone.id), door);
       if (door?.presenceFromZone) {
         const usedAsPresence = decision.code === "door_opened";
@@ -536,6 +540,58 @@ export class AutomaticLights {
       id,
       presence: this.detectorPresence.get(id),
     }));
+  }
+
+  private trackMotionConfirmation(zone: ZoneConfigIndexed) {
+    const now = this.now();
+    const outputs = this.zoneEntities(zone,"output");
+    if (!outputs.some(output => output.motionConfirmation)) return;
+    const detectors = this.switchOnDetectors(zone,this.getDetectorSwitchOnGates(zone));
+    for (const output of outputs) {
+      const rule = output.motionConfirmation;
+      if (!rule) continue;
+      const key = this.key(zone,`motionConfirmation.${output.id}`);
+      if (isStateOn(getEntityStateValue(output.id))) {
+        this.motionConfirmations.delete(key);
+        continue;
+      }
+      const candidates = detectors.filter(detector => !rule.detectorId || detector.id === rule.detectorId);
+      const known = candidates.filter(detector => this.describeConfiguredEntity(detector)?.availability === "available");
+      if (!known.length) {
+        this.motionConfirmations.delete(key);
+        continue;
+      }
+      const active = known.some(detector => isDetectorActive(detector,now));
+      let session = this.motionConfirmations.get(key);
+      if (!active) {
+        if (session) {
+          session.endedAt ??= now;
+          session.allowed = false;
+          if (now-session.endedAt > Math.max(rule.repeatSeconds,rule.gapSeconds)*1000) {
+            this.motionConfirmations.delete(key);
+          }
+        }
+        continue;
+      }
+      if (!session) {
+        session = {since:now,endedAt:null,repeated:false,allowed:false};
+        this.motionConfirmations.set(key,session);
+      }
+      if (session.endedAt !== null) {
+        const gap = now-session.endedAt;
+        if (gap > rule.gapSeconds*1000) {
+          session.since = now;
+          session.repeated = rule.repeatSeconds > 0 && gap <= rule.repeatSeconds*1000;
+        }
+        session.endedAt = null;
+      }
+      session.allowed = session.repeated || now-session.since >= rule.continuousSeconds*1000;
+    }
+  }
+
+  private motionConfirmed(zone: ZoneConfigIndexed, output: EntityConfig) {
+    return !output.motionConfirmation ||
+      this.motionConfirmations.get(this.key(zone,`motionConfirmation.${output.id}`))?.allowed === true;
   }
 
   private decideZone(zone: ZoneConfigIndexed, recoverOff = false, door?: EntityConfig): ZoneDecision {
@@ -803,6 +859,10 @@ export class AutomaticLights {
         );
       }
       presence = switchOnPresence.reason;
+    }
+
+    if (shouldBeOn && !isOn && !this.motionConfirmed(zone,output)) {
+      return skip("blocked","motion_confirmation","czekam na potwierdzenie ruchu",shouldBeOn);
     }
 
     if (shouldBeOn && !isOn && !recoverOff && !doorOpened && this.isManuallyOff(zone, output)) {
@@ -1122,6 +1182,7 @@ export class AutomaticLights {
     const commands: LightCommand[] = [];
     const outputReasons: string[] = [];
     let blockedOutput = false;
+    let waitingForMotion = false;
     for (const output of outputs) {
       const state = getEntityStateValue(output.id);
       const isOn = isStateOn(state);
@@ -1133,6 +1194,10 @@ export class AutomaticLights {
         (!shouldBeOn || mode === "only_off" && linkedOutputIsOff);
       if (outputShouldBeOn && !isOn && detectorBlockReason) {
         blockedOutput = true;
+        continue;
+      }
+      if (outputShouldBeOn && !isOn && !this.motionConfirmed(zone,output)) {
+        waitingForMotion = true;
         continue;
       }
       if (outputShouldBeOn && !isOn && !recoverOff && !door && mode === "auto" &&
@@ -1161,6 +1226,9 @@ export class AutomaticLights {
     }
     if (!commands.length && blockedOutput && detectorBlockReason) {
       return skip("blocked", "detector_switch_on_gate", detectorBlockReason, true);
+    }
+    if (!commands.length && waitingForMotion) {
+      return skip("blocked","motion_confirmation","czekam na potwierdzenie ruchu",true);
     }
     const commandCode: DecisionCode = sunriseOff ? "sunrise_off" : shouldBeOn ? "presence_on" : "presence_expired";
     return {

@@ -53,6 +53,12 @@ function entities(list, label, grouped = true) {
       continue
     }
     ensure(typeof item.id === 'string' && entityId.test(item.id), field + ' — ID encji')
+    if ('motionConfirmation' in item) {
+      const rule = item.motionConfirmation
+      ensure(record(rule) && ['continuousSeconds','repeatSeconds','gapSeconds'].every(name =>
+        seconds(rule[name]) && rule[name] <= 3600) && rule.continuousSeconds > 0 &&
+        (!rule.detectorId || typeof rule.detectorId === 'string' && entityId.test(rule.detectorId)), field + '.motionConfirmation')
+    }
     if ('canSwitchOn' in item) ensure(flag(item.canSwitchOn), field + '.canSwitchOn')
     if ('inversed' in item) ensure(flag(item.inversed), field + '.inversed')
     for (const name of ['duration', 'staleSeconds']) if (name in item) ensure(seconds(item[name]), field + '.' + name)
