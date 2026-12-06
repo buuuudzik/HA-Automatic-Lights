@@ -9,7 +9,7 @@ export type DecisionCode =
   | "change_blocker" | "switch_on_blocker" | "manual_off_pause"
   | "sun_down" | "sun_up" | "manual_off_waiting_for_presence" | "not_evaluated"
   | "manual_control_while_sun" | "sunrise_off"
-  | "sun_override_ended"
+  | "sun_override_ended" | "linked_output_on"
   | "presence_on" | "door_opened" | "quick_off_recovery"
   | "duration_unlocked" | "presence_expired" | "presence_unknown"
   | "door_event_without_opening" | "detector_switch_on_gate" | "motion_confirmation";

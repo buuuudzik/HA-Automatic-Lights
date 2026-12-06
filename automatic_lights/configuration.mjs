@@ -108,6 +108,19 @@ export function validateConfig(config) {
         zone.id + '.durationPresets — podaj do 20 unikalnych czasów w sekundach')
     }
     entities(zone.entitiesConfig, zone.id + '.entitiesConfig')
+    const output = zone.entitiesConfig.find(entity => entity.name === 'output')
+    const lamps = output?.array ?? (output ? [output] : [])
+    const byId = new Map(lamps.map(lamp => [lamp.id,lamp]))
+    for (const lamp of lamps) {
+      if (!('turnOffWhenOn' in lamp)) continue
+      const visited = new Set([lamp.id])
+      let target = lamp.turnOffWhenOn
+      do {
+        ensure(typeof target === 'string' && byId.has(target) && !visited.has(target), zone.id + '.turnOffWhenOn')
+        visited.add(target)
+        target = byId.get(target).turnOffWhenOn
+      } while (target !== undefined)
+    }
     if ('presenceFromZones' in zone) {
       ensure(Array.isArray(zone.presenceFromZones) && zone.presenceFromZones.every(id => ids.has(id) && id !== zone.id), zone.id + '.presenceFromZones')
     }

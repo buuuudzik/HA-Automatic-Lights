@@ -466,6 +466,19 @@ function entityFields(group, item, zone) {
     input.addEventListener('change', () => { if (input.value === 'auto') delete item.outputMode; else item.outputMode = input.value })
     fields.append(mode)
     setField(fields, t('Wyłącz razem z'), item, 'turnOffWhen', {list:'entity-list'})
+    const role = zone.entitiesConfig.find(entity=>entity.name==='output')
+    const otherLamps = (role?.array ?? []).filter(lamp=>lamp!==item && lamp.id)
+    if (otherLamps.length || item.turnOffWhenOn) {
+      const choices = [['',t('Brak')],...otherLamps.map(lamp=>[lamp.id,lamp.name===lamp.id?lamp.id:lamp.name+' · '+lamp.id])]
+      if (item.turnOffWhenOn && !choices.some(([id])=>id===item.turnOffWhenOn)) choices.push([item.turnOffWhenOn,item.turnOffWhenOn])
+      const [wrap,linked] = selectField(t('Wyłącz, gdy inna lampa jest włączona'),item.turnOffWhenOn,choices)
+      linked.addEventListener('change',()=>{if (linked.value) item.turnOffWhenOn=linked.value; else delete item.turnOffWhenOn})
+      const update = () => {linked.disabled=input.value==='only_on'}
+      input.addEventListener('change',update)
+      update()
+      fields.append(wrap)
+    }
+
     const color = item.color ?? {}
     const colors = colorFields(color)
     colors.addEventListener('input', () => {

@@ -1157,6 +1157,18 @@ export class AutomaticLights {
     const blocker = this.getOnLamp(zone, "blockingChangingStateLamps");
     if (blocker) return skip("blocked", "change_blocker",
       `zmiana zablokowana: ${blocker.id}`, shouldBeOn);
+    const replacedOutputs = outputs.filter(output => this.linkedOutputIsOn(output) &&
+      isStateOn(getEntityStateValue(output.id)));
+    if (replacedOutputs.length) {
+      return {
+        commands: replacedOutputs.flatMap(output => this.sendCommand(zone,output,false,"linked_output_on",
+          `zlecam wyłączenie ${output.id}: ${output.turnOffWhenOn} jest włączone`).commands),
+        shouldBeOn,
+        status:"command",
+        code:"linked_output_on",
+        reason:"zlecam wyłączenie lamp zastąpionych przez włączone światło",
+      };
+    }
     let detectorBlockReason: string | undefined;
     if (shouldBeOn) {
       const switchOnBlocker = this.getOnLamp(zone, "blockingSwitchingOnLamps");
@@ -1189,7 +1201,7 @@ export class AutomaticLights {
       const mode = this.getOutputMode(output);
       const linkedOutputIsOff = !!output.turnOffWhen &&
         getEntityStateValue(output.turnOffWhen) === "off";
-      const outputShouldBeOn = shouldBeOn && mode !== "only_off";
+      const outputShouldBeOn = shouldBeOn && mode !== "only_off" && !this.linkedOutputIsOn(output);
       const outputShouldBeOff = mode !== "only_on" &&
         (!shouldBeOn || mode === "only_off" && linkedOutputIsOff);
       if (outputShouldBeOn && !isOn && detectorBlockReason) {
@@ -1241,6 +1253,11 @@ export class AutomaticLights {
         : shouldBeOn ? `wyjścia zgodne z obecnością (${presence.reason})`
           : "brak włączonych wyjść do wyłączenia",
     };
+  }
+
+  private linkedOutputIsOn(output: EntityConfig) {
+    return output.turnOffWhenOn && this.getOutputMode(output) !== "only_on" &&
+      getEntityStateValue(output.turnOffWhenOn) === "on";
   }
 
   private getOutputMode(output: EntityConfig): "auto" | "only_on" | "only_off" {

@@ -28,6 +28,7 @@ export type EntityConfig = {
   name: EntityName;
   outputMode?: "auto" | "only_on" | "only_off";
   turnOffWhen?: string;
+  turnOffWhenOn?: string;
   inversed?: boolean;
   duration?: number; // seconds
   canSwitchOn?: boolean;

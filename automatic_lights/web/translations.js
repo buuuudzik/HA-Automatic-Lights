@@ -120,6 +120,7 @@ export const messages = {
   "Okno na ponowny ruch (s)": ["Repeat motion window (s)", "Zeitfenster für erneute Bewegung (s)", "Ventana para repetir movimiento (s)"],
   "Ignoruj przerwy do (s)": ["Ignore gaps up to (s)", "Pausen ignorieren bis (s)", "Ignorar pausas de hasta (s)"],
   "Dotyczy tylko tej lampy. Ustaw okno ponownego ruchu na 0, aby wymagać ciągłego ruchu.": ["Applies to this light only. Set the repeat window to 0 to require continuous motion.", "Gilt nur für diese Lampe. Mit einem Zeitfenster von 0 ist durchgehende Bewegung erforderlich.", "Solo afecta a esta luz. Si pones la ventana en 0, se requiere movimiento continuo."],
+  "Wyłącz, gdy inna lampa jest włączona": ["Turn off when another light is on", "Ausschalten, wenn eine andere Lampe an ist", "Apagar cuando otra luz esté encendida"],
   "Może włączać światło": ["Can turn on the light", "Darf das Licht einschalten", "Puede encender la luz"],
   "Po wyłączeniu tej opcji czujka tylko podtrzymuje obecność.": ["When off, this sensor only maintains presence.", "Ist diese Option aus, hält der Melder nur die Anwesenheit aufrecht.", "Al desactivar esta opción, el sensor solo mantiene la presencia."],
   "Skopiuj pliki kart i integracji": ["Copy the card and integration files", "Karten- und Integrationsdateien kopieren", "Copiar los archivos de las tarjetas y la integración"],
@@ -442,6 +443,7 @@ export const decisions = {
   presence_expired:['Presence hold expired','Nachlaufzeit abgelaufen', "Terminó el tiempo de presencia"],
   presence_unknown:['Presence is unknown','Anwesenheit unbekannt', "El estado de presencia es desconocido"],
   door_event_without_opening:['Door event without an opening','Türereignis ohne Öffnung', "El evento de puerta no fue una apertura"],
+  linked_output_on:['The linked light is on','Die verknüpfte Lampe ist eingeschaltet','La luz vinculada está encendida'],
   motion_confirmation:['Waiting for motion confirmation','Wartet auf Bewegungsbestätigung','Esperando confirmación de movimiento'],
   detector_switch_on_gate:['Waiting for the required sensor condition','Wartet auf die erforderliche Sensorbedingung', "El sensor está bloqueado para el encendido"],
 }
