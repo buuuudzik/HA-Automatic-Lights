@@ -544,7 +544,7 @@ export class AutomaticLights {
 
   private trackMotionConfirmation(zone: ZoneConfigIndexed) {
     const now = this.now();
-    const outputs = this.zoneEntities(zone,"output");
+    const outputs = this.outputs(zone);
     if (!outputs.some(output => output.motionConfirmation)) return;
     const detectors = this.switchOnDetectors(zone,this.getDetectorSwitchOnGates(zone));
     for (const output of outputs) {
