@@ -53,6 +53,7 @@ function entities(list, label, grouped = true) {
       continue
     }
     ensure(typeof item.id === 'string' && entityId.test(item.id), field + ' — ID encji')
+    if ('canSwitchOn' in item) ensure(flag(item.canSwitchOn), field + '.canSwitchOn')
     if ('inversed' in item) ensure(flag(item.inversed), field + '.inversed')
     for (const name of ['duration', 'staleSeconds']) if (name in item) ensure(seconds(item[name]), field + '.' + name)
     if ('outputMode' in item) ensure(['auto','only_on','only_off'].includes(item.outputMode), field + '.outputMode')

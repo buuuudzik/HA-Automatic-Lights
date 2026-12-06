@@ -457,7 +457,7 @@ export class AutomaticLights {
           active,
           delaySeconds: detector.duration ?? 0,
           staleSeconds: detector.staleSeconds ?? null,
-          switchOnAllowed: blockingGateIds.length === 0,
+          switchOnAllowed: detector.canSwitchOn !== false && blockingGateIds.length === 0,
           blockingGateIds,
           lastPresenceAt: timestamp(getDetectorLastPresence(detector, now)),
           newerThanOutput: active && outputChanged !== undefined &&
@@ -789,7 +789,7 @@ export class AutomaticLights {
       );
     }
 
-    if (shouldBeOn && !recoverOff && !doorOpened) {
+    if (shouldBeOn && !isOn && !recoverOff && !doorOpened) {
       const gates = this.getDetectorSwitchOnGates(zone);
       const switchOnPresence = this.getPresenceDiagnostics(zone, this.switchOnDetectors(zone, gates));
       if (!switchOnPresence.shouldBeOn) {
@@ -797,7 +797,7 @@ export class AutomaticLights {
         zlog("detectors cannot switch on:", blocked);
         return skip(
           "blocked",
-          `włączenie zablokowane: ${blocked.map((gate) => `${gate.name}: ${gate.reason}`).join("; ")}; pomijam te czujki tylko przy włączaniu, podtrzymanie zapalonego światła pozostaje aktywne`,
+          this.switchOnBlockReason(blocked),
           "detector_switch_on_gate",
           shouldBeOn,
         );
@@ -1097,6 +1097,7 @@ export class AutomaticLights {
     const blocker = this.getOnLamp(zone, "blockingChangingStateLamps");
     if (blocker) return skip("blocked", "change_blocker",
       `zmiana zablokowana: ${blocker.id}`, shouldBeOn);
+    let detectorBlockReason: string | undefined;
     if (shouldBeOn) {
       const switchOnBlocker = this.getOnLamp(zone, "blockingSwitchingOnLamps");
       if (switchOnBlocker) return skip("blocked", "switch_on_blocker",
@@ -1114,13 +1115,13 @@ export class AutomaticLights {
       const switchOnPresence = this.getPresenceDiagnostics(zone, this.switchOnDetectors(zone, gates));
       if (!recoverOff && !door && !switchOnPresence.shouldBeOn) {
         const blocked = gates.filter((gate) => !gate.unlocked);
-        return skip("blocked", "detector_switch_on_gate",
-          `włączenie zablokowane: ${blocked.map((gate) => `${gate.name}: ${gate.reason}`).join("; ")}`, true);
+        detectorBlockReason = this.switchOnBlockReason(blocked);
       }
     }
 
     const commands: LightCommand[] = [];
     const outputReasons: string[] = [];
+    let blockedOutput = false;
     for (const output of outputs) {
       const state = getEntityStateValue(output.id);
       const isOn = isStateOn(state);
@@ -1130,6 +1131,10 @@ export class AutomaticLights {
       const outputShouldBeOn = shouldBeOn && mode !== "only_off";
       const outputShouldBeOff = mode !== "only_on" &&
         (!shouldBeOn || mode === "only_off" && linkedOutputIsOff);
+      if (outputShouldBeOn && !isOn && detectorBlockReason) {
+        blockedOutput = true;
+        continue;
+      }
       if (outputShouldBeOn && !isOn && !recoverOff && !door && mode === "auto" &&
           this.isManuallyOff(zone, output) &&
           !this.isUnlockedAfter(zone, output)) continue;
@@ -1153,6 +1158,9 @@ export class AutomaticLights {
             : sunriseOff ? "słońce nad horyzontem" : presence.reason}`).commands);
         outputReasons.push(output.id);
       }
+    }
+    if (!commands.length && blockedOutput && detectorBlockReason) {
+      return skip("blocked", "detector_switch_on_gate", detectorBlockReason, true);
     }
     const commandCode: DecisionCode = sunriseOff ? "sunrise_off" : shouldBeOn ? "presence_on" : "presence_expired";
     return {
@@ -1659,9 +1667,15 @@ export class AutomaticLights {
     }
   }
 
+  private switchOnBlockReason(gates: DetectorGateDiagnostics[]): string {
+    return gates.length
+      ? `włączenie zablokowane: ${gates.map((gate) => `${gate.name}: ${gate.reason}`).join("; ")}`
+      : "włączenie zablokowane: brak sygnału z czujki uprawnionej do włączania";
+  }
+
   private switchOnDetectors(zone: ZoneConfigIndexed, gates: DetectorGateDiagnostics[]): EntityConfig[] {
     return this.zoneEntities(zone, "presenceDetectors").filter(
-      (detector) => !gates.some((gate) => !gate.unlocked && gate.detectorIds.includes(detector.id)),
+      (detector) => detector.canSwitchOn !== false && !gates.some((gate) => !gate.unlocked && gate.detectorIds.includes(detector.id)),
     );
   }
 

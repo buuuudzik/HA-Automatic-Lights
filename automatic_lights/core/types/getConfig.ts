@@ -30,6 +30,7 @@ export type EntityConfig = {
   turnOffWhen?: string;
   inversed?: boolean;
   duration?: number; // seconds
+  canSwitchOn?: boolean;
   staleSeconds?: number; // encja event: stan (timestamp) starszy niż tyle sekund = brak aktywności
   presenceFromZone?: string; // doorOpeningSensors: aktywna obecność w strefie źródłowej
   array?: EntityConfig[];

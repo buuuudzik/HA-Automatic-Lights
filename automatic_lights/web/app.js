@@ -403,6 +403,13 @@ function entityFields(group, item) {
   if (group === 'presenceDetectors') {
     setField(fields, t('Czas czujnika (s)'), item, 'duration', {type:'number', min:0, step:'any'})
     setField(fields, t('Wygaszenie starego zdarzenia (s)'), item, 'staleSeconds', {type:'number', min:0, step:'any'})
+    const input = el('input',null,{type:'checkbox'})
+    input.checked = item.canSwitchOn !== false
+    input.addEventListener('change', () => {if (input.checked) delete item.canSwitchOn; else item.canSwitchOn = false})
+    const label = el('label',t('Może włączać światło'),{class:'check'})
+    label.prepend(input)
+    fields.append(box('stack',label,el('small',t('Po wyłączeniu tej opcji czujka tylko podtrzymuje obecność.'),{class:'field-help'})))
+
   }
   if (group === 'output') {
     const [mode,input] = selectField(t('Tryb lampy'), item.outputMode ?? 'auto',
