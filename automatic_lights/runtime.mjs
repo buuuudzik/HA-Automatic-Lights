@@ -70,6 +70,7 @@ export async function createRuntime(path, ha, {tickMs = 1000, now = Date.now} = 
 
   function status() {
     return {connected, enabled:data.enabled, revision:data.revision, connectionError,
+      widgetsAdminOnly:data.config.widgetsAdminOnly === true,
       lastActionError, summary, logVersion, simulation:simulation.status(connected),
       virtualZones:virtualZones.status(data.config.virtualZones ?? []),
       globalControl:zoneControls(data.config),

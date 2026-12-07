@@ -396,13 +396,96 @@ function outputSchedule(item) {
   return details
 }
 
-function entityFields(group, item) {
+function motionConfirmationFields(item,zone) {
+  const panel = box('stack zone-color-settings')
+  const toggle = el('input',null,{type:'checkbox'})
+  toggle.checked = Boolean(item.motionConfirmation)
+  const label = el('label',t('Czekaj na potwierdzenie ruchu'),{class:'check'})
+  label.prepend(toggle)
+  const controls = box('fields')
+  function renderRule() {
+    controls.replaceChildren()
+    const rule = item.motionConfirmation
+    controls.hidden = !rule
+    if (!rule) return
+    const role = zone.entitiesConfig.find(entity=>entity.name==='presenceDetectors')
+    const allDetectors = (role?.array ?? (role ? [role] : [])).filter(entity=>entity.id)
+    const detectors = allDetectors.filter(entity=>entity.canSwitchOn!==false)
+    const choices = [['',t('Dowolna czujka włączająca światło')],...detectors.map(entity=>[entity.id,entity.name+' · '+entity.id])]
+    if (rule.detectorId && !choices.some(([id])=>id===rule.detectorId)) choices.push([rule.detectorId,rule.detectorId])
+    const [sensor,input] = selectField(t('Czujka rozpoczynająca odliczanie'),rule.detectorId,choices)
+    input.addEventListener('change',()=>{if (input.value) rule.detectorId=input.value; else delete rule.detectorId})
+    controls.append(sensor)
+    const [holdMode,hold] = selectField(t('Czujki podtrzymujące ruch'),
+      rule.holdDetectorIds === 'all' ? 'all' : Array.isArray(rule.holdDetectorIds) ? 'selected' : 'starter',
+      [['starter',t('Tylko czujki rozpoczynające')],['all',t('Wszystkie czujki w strefie')],['selected',t('Wybrane czujki w strefie')]])
+    const holdList = box('stack')
+    holdList.hidden = hold.value !== 'selected'
+    for (const detector of allDetectors) {
+      const check = el('input',null,{type:'checkbox'})
+      check.checked = Array.isArray(rule.holdDetectorIds) && rule.holdDetectorIds.includes(detector.id)
+      check.addEventListener('change',()=>{
+        const ids = new Set(Array.isArray(rule.holdDetectorIds) ? rule.holdDetectorIds : [])
+        if (check.checked) ids.add(detector.id)
+        else ids.delete(detector.id)
+        rule.holdDetectorIds = [...ids]
+      })
+      const label = el('label',detector.name+' · '+detector.id,{class:'check'})
+      label.prepend(check)
+      holdList.append(label)
+    }
+    hold.addEventListener('change',()=>{
+      if (hold.value === 'all') rule.holdDetectorIds = 'all'
+      else if (hold.value === 'selected') rule.holdDetectorIds = []
+      else delete rule.holdDetectorIds
+      renderRule()
+      controls.querySelectorAll('select')[1]?.focus()
+    })
+    controls.append(box('stack',holdMode,holdList))
+    for (const [key,label,min] of [['continuousSeconds','Ciągły ruch (s)',1],['repeatSeconds','Okno na ponowny ruch (s)',0],['gapSeconds','Ignoruj przerwy do (s)',0]]) {
+      setField(controls,t(label),rule,key,{type:'number',min,max:3600,required:''})
+    }
+  }
+  toggle.addEventListener('change',()=>{
+    if (toggle.checked) item.motionConfirmation={continuousSeconds:60,repeatSeconds:60,gapSeconds:5}
+    else delete item.motionConfirmation
+    renderRule()
+  })
+  renderRule()
+  panel.append(label,el('small',t('Dotyczy tylko tej lampy. Ustaw okno ponownego ruchu na 0, aby wymagać ciągłego ruchu.'),{class:'field-help'}),controls)
+  return panel
+}
+
+function entityFields(group, item, zone) {
   const fields = box('fields')
-  setField(fields, t('ID encji'), item, 'id', {list:'entity-list', placeholder:t('light.przyklad')})
+  const helperRole = group === 'duration' || group === 'disabled'
+  const identity = helperRole ? box('stack') : fields
+  const placeholder = group === 'duration' ? 'input_number.' : group === 'disabled' ? 'input_boolean.' : t('light.przyklad')
+  const entity = setField(identity,t('ID encji'),item,'id',{list:'entity-list',placeholder})
+  if (helperRole) {
+    const create = createEntityButton(group,id => {
+      if (entity.value.trim()) return
+      entity.value = id
+      entity.dispatchEvent(new Event('input',{bubbles:true}))
+      entity.focus()
+    },zone)
+    const update = () => {create.hidden=Boolean(entity.value.trim())}
+    entity.addEventListener('input',update)
+    update()
+    identity.append(box('row',create))
+    fields.append(identity)
+  }
   if (groups[group] && item.name !== group) setField(fields, t('Nazwa'), item, 'name')
   if (group === 'presenceDetectors') {
     setField(fields, t('Czas czujnika (s)'), item, 'duration', {type:'number', min:0, step:'any'})
     setField(fields, t('Wygaszenie starego zdarzenia (s)'), item, 'staleSeconds', {type:'number', min:0, step:'any'})
+    const input = el('input',null,{type:'checkbox'})
+    input.checked = item.canSwitchOn !== false
+    input.addEventListener('change', () => {if (input.checked) delete item.canSwitchOn; else item.canSwitchOn = false})
+    const label = el('label',t('Może włączać światło'),{class:'check'})
+    label.prepend(input)
+    fields.append(box('stack',label,el('small',t('Po wyłączeniu tej opcji czujka tylko podtrzymuje obecność.'),{class:'field-help'})))
+
   }
   if (group === 'output') {
     const [mode,input] = selectField(t('Tryb lampy'), item.outputMode ?? 'auto',
@@ -410,6 +493,19 @@ function entityFields(group, item) {
     input.addEventListener('change', () => { if (input.value === 'auto') delete item.outputMode; else item.outputMode = input.value })
     fields.append(mode)
     setField(fields, t('Wyłącz razem z'), item, 'turnOffWhen', {list:'entity-list'})
+    const role = zone.entitiesConfig.find(entity=>entity.name==='output')
+    const otherLamps = (role?.array ?? []).filter(lamp=>lamp!==item && lamp.id)
+    if (otherLamps.length || item.turnOffWhenOn) {
+      const choices = [['',t('Brak')],...otherLamps.map(lamp=>[lamp.id,lamp.name===lamp.id?lamp.id:lamp.name+' · '+lamp.id])]
+      if (item.turnOffWhenOn && !choices.some(([id])=>id===item.turnOffWhenOn)) choices.push([item.turnOffWhenOn,item.turnOffWhenOn])
+      const [wrap,linked] = selectField(t('Wyłącz, gdy inna lampa jest włączona'),item.turnOffWhenOn,choices)
+      linked.addEventListener('change',()=>{if (linked.value) item.turnOffWhenOn=linked.value; else delete item.turnOffWhenOn})
+      const update = () => {linked.disabled=input.value==='only_on'}
+      input.addEventListener('change',update)
+      update()
+      fields.append(wrap)
+    }
+
     const color = item.color ?? {}
     const colors = colorFields(color)
     colors.addEventListener('input', () => {
@@ -420,7 +516,7 @@ function entityFields(group, item) {
       if (Object.keys(color).length) item.color = color
       else delete item.color
     })
-    return box('stack', fields, box('zone-color-settings',el('h4',t('Kolor i jasność')),colors,outputSchedule(item)))
+    return box('stack', fields, box('zone-color-settings',el('h4',t('Kolor i jasność')),colors,outputSchedule(item)),motionConfirmationFields(item,zone))
   } else {
     const wrap = el('label', t('Odwróć stan'), {class:'check'})
     const input = el('input',null,{type:'checkbox'})
@@ -521,7 +617,7 @@ function editor(zone = currentZone()) {
           const subtitle = el('small')
           const remove = button(t('Usuń encję'), () => change(items.filter(entry => entry !== item)), 'danger')
           const header = box('zone-entity-header',box('zone-entity-identity',heading,subtitle),remove)
-          const row = box('zone-entity',header,entityFields(key,item))
+          const row = box('zone-entity',header,entityFields(key,item,draft))
           function updateHeading() {
             const name = item.name && item.name !== key && item.name !== t('Encja') ? item.name : ''
             heading.textContent = name || item.id || t('Encja')
@@ -535,7 +631,7 @@ function editor(zone = currentZone()) {
           groupBody.append(row)
         }
         const groupActions = box('row')
-        if (['disabled','duration'].includes(key) && items.every(item => !item.id)) {
+        if (['disabled','duration'].includes(key) && !items.length) {
           groupActions.append(createEntityButton(key,id => change([{id,name:key}]),draft))
         }
         if (groups[key] || !items.length) groupActions.append(button(t('Dodaj encję'), () => {
@@ -820,6 +916,13 @@ function renderSettings() {
     describeField(input, helperHelp[role])
     helpers.append(box('stack',wrap,create))
   }
+  const widgetAccess = el('input',null,{type:'checkbox',id:'widgets-admin-only'})
+  widgetAccess.checked = draft.widgetsAdminOnly === true
+  widgetAccess.addEventListener('change',()=>{draft.widgetsAdminOnly = widgetAccess.checked})
+  const widgetAccessLabel = el('label',t('Widżety tylko dla administratorów'),{class:'check'})
+  widgetAccessLabel.prepend(widgetAccess)
+  panel.append(widgetAccessLabel)
+  describeField(widgetAccess,'Po wyłączeniu zwykli użytkownicy widzą stan lamp zgodnie z uprawnieniami Home Assistanta.')
   const action = button(t('Zapisz ustawienia'), async () => {if (await save(draft)) render()}, 'primary')
   panel.append(box('row',control),el('p',t("Zatrzymuje automatyczne komendy we wszystkich strefach. Ręczne sterowanie lampami nadal działa."),{class:'muted'}),
     el('h3',t('Ustawienia wspólne dla stref')),el('p',t("Strefy mogą nadpisać te wartości. Domyślnie pozostawia opcję nieustawioną. W strefie oznacza to dziedziczenie wartości globalnej."),{class:'muted'}),
@@ -947,15 +1050,51 @@ function renderVirtualZones() {
 
 function renderConfigurationBackup() {
   const download = el('a',t('Pobierz kopię konfiguracji'),{class:'button',href:'api/backup',download:''})
-  const [pick,file] = field(t('Przywróć kopię albo zaimportuj konfigurację Node-RED'),'',{type:'file',accept:'application/json,.json'})
-  const restore = button(t('Importuj plik'), async () => {
-    if (!file.files[0]) {feedback(t('Wybierz plik JSON.'),true);return}
-    if (!confirm(t('Zastąpić bieżącą konfigurację i wstrzymać automatykę?'))) return
+  const file = el('input',null,{type:'file',accept:'application/json,.json',hidden:''})
+  const choose = button(t('Wybierz plik JSON'),()=>file.click())
+  const hint = el('p',t('Przeciągnij i upuść kopię JSON tutaj.'),{class:'muted'})
+  const selected = el('p',null,{role:'status',class:'muted',hidden:''})
+  const drop = box('backup-drop',hint,box('row',choose),file,selected)
+  let pending
+  const restore = button(t('Importuj plik'),async()=>{
+    if (!pending || !confirm(t('Zastąpić bieżącą konfigurację i wstrzymać automatykę?'))) return
+    const input = pending
+    choose.disabled = restore.disabled = true
     try {
-      if (await save(JSON.parse(await file.files[0].text()),false)) {zoneId = null; view = 'zones';render()}
+      if (await save(JSON.parse(await input.text()),false)) {zoneId = null; view = 'zones';render()}
     } catch (error) {feedback(t(error.message),true)}
+    finally {choose.disabled = restore.disabled = false}
   },'primary')
-  return box('block',el('h3',t('Kopia konfiguracji')),box('row',download),pick,box('row',restore))
+  restore.disabled = true
+  function selectBackup(input) {
+    if (!input || choose.disabled) return
+    pending = input
+    selected.textContent = input.name
+    selected.hidden = false
+    restore.disabled = false
+  }
+  file.addEventListener('change',()=>{
+    selectBackup(file.files[0])
+    file.value = ''
+  })
+  drop.addEventListener('dragover',event=>{
+    if (!event.dataTransfer.types.includes('Files')) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = choose.disabled ? 'none' : 'copy'
+    drop.classList.toggle('receiving',!choose.disabled)
+  })
+  drop.addEventListener('dragleave',event=>{
+    if (!drop.contains(event.relatedTarget)) drop.classList.remove('receiving')
+  })
+  drop.addEventListener('drop',event=>{
+    if (!event.dataTransfer.types.includes('Files')) return
+    event.preventDefault()
+    drop.classList.remove('receiving')
+    if (event.dataTransfer.files.length !== 1) {feedback(t('Wybierz plik JSON.'),true);return}
+    selectBackup(event.dataTransfer.files[0])
+  })
+  return box('block',el('h3',t('Kopia konfiguracji')),box('row',download),
+    el('p',t('Przywróć kopię albo zaimportuj konfigurację Node-RED'),{class:'muted'}),drop,box('row',restore))
 }
 
 function renderConfigurationExamples() {
@@ -1461,15 +1600,24 @@ function renderCards() {
   const resourceYaml = resources => resources.map(url => '- url: ' + url + '\n  type: module').join('\n')
   const {pre:resources,copy:copyResources} = yamlOutput(resourceYaml(
     ['automatic-lights.js','automatic-light-zone.js','automatic-lights-simulation.js'].map(file => '/local/automatic-lights-app/' + file)))
-  function showCardStatus({state, resources: urls}) {
+  const integrationStatus = el('p',null,{role:'status',class:'muted'})
+  function showCardStatus({state,integrationState,coreState,resources:urls}) {
     installation.textContent = t({
       current:'Zainstalowane pliki kart są aktualne.',
       outdated:'Zainstalowane pliki kart są nieaktualne lub niekompletne.',
       missing:'Pliki kart nie są jeszcze zainstalowane.',
     }[state])
+    integrationStatus.textContent = t({
+      missing:'Zainstaluj pliki integracji Automatic Lights.',
+      outdated:'Zaktualizuj pliki integracji Automatic Lights.',
+      current:coreState === 'current' ? 'Home Assistant używa aktualnej integracji Automatic Lights.' :
+        coreState === 'restart' ? 'Sprawdź wpis automatic_lights: w configuration.yaml i zrestartuj Home Assistant Core, aby wczytać integrację.' :
+          'Nie udało się potwierdzić wersji integracji uruchomionej w Home Assistant.',
+    }[integrationState] ?? '')
+    integrationStatus.classList.toggle('error',integrationState === 'outdated' || coreState === 'restart')
     installation.classList.toggle('error',state === 'outdated')
-    install.textContent = t(state === 'outdated' ? 'Zaktualizuj karty' :
-      state === 'current' ? 'Zainstaluj ponownie' : 'Zainstaluj karty i integrację')
+    install.textContent = t(state === 'outdated' || integrationState === 'outdated' ? 'Zaktualizuj karty' :
+      state === 'current' && integrationState === 'current' ? 'Zainstaluj ponownie' : 'Zainstaluj karty i integrację')
     resources.textContent = resourceYaml(urls)
   }
   const install = button(t('Zainstaluj karty i integrację'), async () => {
@@ -1548,11 +1696,11 @@ function renderCards() {
     configStatus.classList.add('error')
     configStatus.textContent = t('Nie udało się sprawdzić configuration.yaml. Możesz dodać wpis ręcznie.')
   })
-  integrationYaml.querySelector('h3').after(el('p',t('Dopisz wpis przyciskiem lub skopiuj go do głównego poziomu configuration.yaml. Po dodaniu zrestartuj Home Assistant. Integracja udostępnia dane stref kartom administratorów przez WebSocket.')),configStatus,box('row',addIntegration))
+  integrationYaml.querySelector('h3').after(el('p',t('Dopisz wpis przyciskiem lub skopiuj go do głównego poziomu configuration.yaml. Po dodaniu zrestartuj Home Assistant. Widżety udostępniają strefy zgodnie z uprawnieniami konta Home Assistant.')),configStatus,box('row',addIntegration))
   const setup = el('section',null,{id:'card-setup','aria-label':t('Instrukcja uruchomienia karty')})
   const steps = el('ol',null,{class:'card-setup'})
   const installStep = el('li')
-  installStep.append(box('block',el('h3',t('Skopiuj pliki kart i integracji')),box('row',install,refreshStatus),installation))
+  installStep.append(box('block',el('h3',t('Skopiuj pliki kart i integracji')),box('row',install,refreshStatus),installation,integrationStatus))
   const integrationStep = el('li')
   integrationStep.append(integrationYaml)
   const resourcesStep = el('li')

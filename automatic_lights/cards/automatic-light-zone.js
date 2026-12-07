@@ -254,6 +254,10 @@ class AutomaticLightZone extends LitElement {
       return error || this.config.zone_id ? html`<p role="status">${error ||
         (this.diagnosticsFeed.summary ? this.text("Brak danych automatyki strefy.") : this.text("Oczekiwanie na dane Automatic Lights…"))}</p>` : "";
     }
+    if (this.diagnosticsFeed.summary?.limited) {
+      return html`<p>${this.text("Automatyka strefy:")} ${zone.automationEnabled === true ? this.text("aktywna") :
+        zone.automationEnabled === false ? this.text("nieaktywna") : this.text("brak danych")}</p>`;
+    }
     const outputs = Array.isArray(zone.outputs) ? zone.outputs.filter(isObject) :
       zone.outputDetails || zone.output ? [{
         id: zone.output, state: zone.outputState, ...zone.outputDetails,

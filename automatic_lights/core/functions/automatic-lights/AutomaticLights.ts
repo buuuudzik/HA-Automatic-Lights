@@ -148,6 +148,9 @@ export class AutomaticLights {
     type: "direct", entityId: null, oldState: null, newState: null,
   };
   private detectorPresence = new Map<string, DetectorPresence>();
+  private motionConfirmations = new Map<string, {
+    since: number; startedByAt: number; endedAt: number | null; repeated: boolean; allowed: boolean;
+  }>();
   private colorSchedules = new WeakMap<LightColorScheduleEntry[], (LightColorScheduleEntry & { minute: number })[]>();
 
   constructor(
@@ -289,6 +292,7 @@ export class AutomaticLights {
     const commands: LightCommand[] = [];
     const described = zones.map((zone) => {
       const door = doorOpenings.get(zone.id);
+      this.trackMotionConfirmation(zone);
       const decision = this.decideZone(zone, recoveries.has(zone.id), door);
       if (door?.presenceFromZone) {
         const usedAsPresence = decision.code === "door_opened";
@@ -457,7 +461,7 @@ export class AutomaticLights {
           active,
           delaySeconds: detector.duration ?? 0,
           staleSeconds: detector.staleSeconds ?? null,
-          switchOnAllowed: blockingGateIds.length === 0,
+          switchOnAllowed: detector.canSwitchOn !== false && blockingGateIds.length === 0,
           blockingGateIds,
           lastPresenceAt: timestamp(getDetectorLastPresence(detector, now)),
           newerThanOutput: active && outputChanged !== undefined &&
@@ -536,6 +540,64 @@ export class AutomaticLights {
       id,
       presence: this.detectorPresence.get(id),
     }));
+  }
+
+  private trackMotionConfirmation(zone: ZoneConfigIndexed) {
+    const now = this.now();
+    const outputs = this.outputs(zone);
+    if (!outputs.some(output => output.motionConfirmation)) return;
+    const detectors = this.switchOnDetectors(zone,this.getDetectorSwitchOnGates(zone));
+    const known = this.zoneEntities(zone,"presenceDetectors").filter(detector =>
+      describeEntity(detector).availability === "available");
+    const isActive = (detector: EntityConfig) => isDetectorActive(detector,now);
+    for (const output of outputs) {
+      const rule = output.motionConfirmation;
+      if (!rule) continue;
+      const key = this.key(zone,`motionConfirmation.${output.id}`);
+      if (isStateOn(getEntityStateValue(output.id))) {
+        this.motionConfirmations.delete(key);
+        continue;
+      }
+      const starters = known.filter(detector => detectors.includes(detector) &&
+        (!rule.detectorId || detector.id === rule.detectorId));
+      const starting = starters.filter(isActive);
+      const holding = rule.holdDetectorIds === "all" ? known :
+        known.filter(detector => starters.includes(detector) || rule.holdDetectorIds?.includes(detector.id));
+      let session = this.motionConfirmations.get(key);
+      if (session?.endedAt != null && now-session.endedAt > Math.max(rule.repeatSeconds,rule.gapSeconds)*1000) {
+        this.motionConfirmations.delete(key);
+        session = undefined;
+      }
+      if (!session) {
+        if (!starting.length) continue;
+        session = {since:now,startedByAt:Math.max(...starting.map(detector=>getEntityLastChanged(detector.id) ?? -Infinity)),
+          endedAt:null,repeated:false,allowed:false};
+        this.motionConfirmations.set(key,session);
+      }
+      if (!holding.length) {
+        this.motionConfirmations.delete(key);
+        continue;
+      }
+      if (!holding.some(isActive)) {
+        session.endedAt ??= now;
+        session.allowed = false;
+        continue;
+      }
+      if (session.endedAt !== null) {
+        const gap = now-session.endedAt;
+        if (gap > rule.gapSeconds*1000) {
+          session.since = now;
+          session.repeated = rule.repeatSeconds > 0 && gap <= rule.repeatSeconds*1000;
+        }
+        session.endedAt = null;
+      }
+      session.allowed = session.repeated || now-session.since >= rule.continuousSeconds*1000;
+    }
+  }
+
+  private motionConfirmed(zone: ZoneConfigIndexed, output: EntityConfig) {
+    return !output.motionConfirmation ||
+      this.motionConfirmations.get(this.key(zone,`motionConfirmation.${output.id}`))?.allowed === true;
   }
 
   private decideZone(zone: ZoneConfigIndexed, recoverOff = false, door?: EntityConfig): ZoneDecision {
@@ -789,20 +851,24 @@ export class AutomaticLights {
       );
     }
 
-    if (shouldBeOn && !recoverOff && !doorOpened) {
+    if (shouldBeOn && !isOn && !recoverOff && !doorOpened) {
       const gates = this.getDetectorSwitchOnGates(zone);
       const switchOnPresence = this.getPresenceDiagnostics(zone, this.switchOnDetectors(zone, gates));
-      if (!switchOnPresence.shouldBeOn) {
+      if (!switchOnPresence.shouldBeOn && output.motionConfirmation?.holdDetectorIds === undefined) {
         const blocked = gates.filter((gate) => !gate.unlocked);
         zlog("detectors cannot switch on:", blocked);
         return skip(
           "blocked",
-          `włączenie zablokowane: ${blocked.map((gate) => `${gate.name}: ${gate.reason}`).join("; ")}; pomijam te czujki tylko przy włączaniu, podtrzymanie zapalonego światła pozostaje aktywne`,
+          this.switchOnBlockReason(blocked),
           "detector_switch_on_gate",
           shouldBeOn,
         );
       }
-      presence = switchOnPresence.reason;
+      if (switchOnPresence.shouldBeOn) presence = switchOnPresence.reason;
+    }
+
+    if (shouldBeOn && !isOn && !this.motionConfirmed(zone,output)) {
+      return skip("blocked","motion_confirmation","czekam na potwierdzenie ruchu",shouldBeOn);
     }
 
     if (shouldBeOn && !isOn && !recoverOff && !doorOpened && this.isManuallyOff(zone, output)) {
@@ -1097,6 +1163,19 @@ export class AutomaticLights {
     const blocker = this.getOnLamp(zone, "blockingChangingStateLamps");
     if (blocker) return skip("blocked", "change_blocker",
       `zmiana zablokowana: ${blocker.id}`, shouldBeOn);
+    const replacedOutputs = outputs.filter(output => this.linkedOutputIsOn(output) &&
+      isStateOn(getEntityStateValue(output.id)));
+    if (replacedOutputs.length) {
+      return {
+        commands: replacedOutputs.flatMap(output => this.sendCommand(zone,output,false,"linked_output_on",
+          `zlecam wyłączenie ${output.id}: ${output.turnOffWhenOn} jest włączone`).commands),
+        shouldBeOn,
+        status:"command",
+        code:"linked_output_on",
+        reason:"zlecam wyłączenie lamp zastąpionych przez włączone światło",
+      };
+    }
+    let detectorBlockReason: string | undefined;
     if (shouldBeOn) {
       const switchOnBlocker = this.getOnLamp(zone, "blockingSwitchingOnLamps");
       if (switchOnBlocker) return skip("blocked", "switch_on_blocker",
@@ -1114,22 +1193,31 @@ export class AutomaticLights {
       const switchOnPresence = this.getPresenceDiagnostics(zone, this.switchOnDetectors(zone, gates));
       if (!recoverOff && !door && !switchOnPresence.shouldBeOn) {
         const blocked = gates.filter((gate) => !gate.unlocked);
-        return skip("blocked", "detector_switch_on_gate",
-          `włączenie zablokowane: ${blocked.map((gate) => `${gate.name}: ${gate.reason}`).join("; ")}`, true);
+        detectorBlockReason = this.switchOnBlockReason(blocked);
       }
     }
 
     const commands: LightCommand[] = [];
     const outputReasons: string[] = [];
+    let blockedOutput = false;
+    let waitingForMotion = false;
     for (const output of outputs) {
       const state = getEntityStateValue(output.id);
       const isOn = isStateOn(state);
       const mode = this.getOutputMode(output);
       const linkedOutputIsOff = !!output.turnOffWhen &&
         getEntityStateValue(output.turnOffWhen) === "off";
-      const outputShouldBeOn = shouldBeOn && mode !== "only_off";
+      const outputShouldBeOn = shouldBeOn && mode !== "only_off" && !this.linkedOutputIsOn(output);
       const outputShouldBeOff = mode !== "only_on" &&
         (!shouldBeOn || mode === "only_off" && linkedOutputIsOff);
+      if (outputShouldBeOn && !isOn && detectorBlockReason && output.motionConfirmation?.holdDetectorIds === undefined) {
+        blockedOutput = true;
+        continue;
+      }
+      if (outputShouldBeOn && !isOn && !this.motionConfirmed(zone,output)) {
+        waitingForMotion = true;
+        continue;
+      }
       if (outputShouldBeOn && !isOn && !recoverOff && !door && mode === "auto" &&
           this.isManuallyOff(zone, output) &&
           !this.isUnlockedAfter(zone, output)) continue;
@@ -1154,6 +1242,12 @@ export class AutomaticLights {
         outputReasons.push(output.id);
       }
     }
+    if (!commands.length && blockedOutput && detectorBlockReason) {
+      return skip("blocked", "detector_switch_on_gate", detectorBlockReason, true);
+    }
+    if (!commands.length && waitingForMotion) {
+      return skip("blocked","motion_confirmation","czekam na potwierdzenie ruchu",true);
+    }
     const commandCode: DecisionCode = sunriseOff ? "sunrise_off" : shouldBeOn ? "presence_on" : "presence_expired";
     return {
       commands,
@@ -1165,6 +1259,11 @@ export class AutomaticLights {
         : shouldBeOn ? `wyjścia zgodne z obecnością (${presence.reason})`
           : "brak włączonych wyjść do wyłączenia",
     };
+  }
+
+  private linkedOutputIsOn(output: EntityConfig) {
+    return output.turnOffWhenOn && this.getOutputMode(output) !== "only_on" &&
+      getEntityStateValue(output.turnOffWhenOn) === "on";
   }
 
   private getOutputMode(output: EntityConfig): "auto" | "only_on" | "only_off" {
@@ -1205,6 +1304,10 @@ export class AutomaticLights {
 
     const detectors = this.switchOnDetectors(zone, this.getDetectorSwitchOnGates(zone));
     const doorOpenedAt = this.getDoorOpeningPresence(zone);
+    const startedByAt = output.motionConfirmation?.holdDetectorIds !== undefined
+      ? this.motionConfirmations.get(this.key(zone,`motionConfirmation.${output.id}`))?.startedByAt
+      : undefined;
+    if (startedByAt !== undefined && startedByAt > outputChanged) return false;
     return !hasActiveDetectorNewerThan(detectors, outputChanged, this.now()) &&
       !(doorOpenedAt !== undefined && doorOpenedAt > outputChanged);
   }
@@ -1659,9 +1762,15 @@ export class AutomaticLights {
     }
   }
 
+  private switchOnBlockReason(gates: DetectorGateDiagnostics[]): string {
+    return gates.length
+      ? `włączenie zablokowane: ${gates.map((gate) => `${gate.name}: ${gate.reason}`).join("; ")}`
+      : "włączenie zablokowane: brak sygnału z czujki uprawnionej do włączania";
+  }
+
   private switchOnDetectors(zone: ZoneConfigIndexed, gates: DetectorGateDiagnostics[]): EntityConfig[] {
     return this.zoneEntities(zone, "presenceDetectors").filter(
-      (detector) => !gates.some((gate) => !gate.unlocked && gate.detectorIds.includes(detector.id)),
+      (detector) => detector.canSwitchOn !== false && !gates.some((gate) => !gate.unlocked && gate.detectorIds.includes(detector.id)),
     );
   }
 

@@ -855,6 +855,11 @@ class AutomaticLights extends LitElement {
           <div><h3>${zone.name || zone.id}</h3><span class="entity-id">${zone.id}</span></div></div>
         <span class=${`badge ${output.tone}`}><ha-icon icon="mdi:lightbulb-outline"></ha-icon>${output.label}</span>
       </header>
+      ${data.limited ? html`
+        <div class="entity-actions">${output.readings.map(reading=>this.entityControl(reading.id,
+          reading.name || reading.id,"lightbulb-outline"))}</div>
+        <span class="badge">${this.icon("robot-outline")}${this.text("Automatyka strefy:")} ${zone.automationEnabled === true ? this.text("aktywna") : zone.automationEnabled === false ? this.text("nieaktywna") : this.text("nieznana")}</span>
+      ` : html`
       ${output.on + output.off === 0 ? html`<p class="warning light-warning" role="status">${output.readings.length
         ? this.text("Żadna z przypisanych lamp nie jest dostępna do sterowania.")
         : this.text("Do tej strefy nie przypisano żadnej lampy. Nie ma czym sterować.")}</p>` : nothing}
@@ -923,6 +928,7 @@ class AutomaticLights extends LitElement {
         <ha-icon icon=${expanded ? "mdi:chevron-up" : "mdi:chevron-down"}></ha-icon>
       </button>
       ${expanded ? this.diagnostics(zone, now) : ""}
+          `}
     </article>`;
   }
 
@@ -960,9 +966,9 @@ class AutomaticLights extends LitElement {
               <div class="chips"><strong class=${`badge ${data.enabled ? "success" : ""}`}>${this.icon(data.enabled ? "robot-outline" : "robot-off-outline")}${this.text("Skrypt")} ${data.enabled ? this.text("aktywny") : this.text("wyłączony")}</strong>
                 <span class="badge">${this.icon("floor-plan")}${data.zones.length} ${this.text("stref")}</span>
                 <span class="badge">${this.icon("lightbulb-on-outline")}${data.zones.filter((zone) => outputReading(zone, this.hass).on > 0).length} ${this.text("stref ze światłem")}</span>
-                <span class="badge">${this.icon("shield-lock-outline")}${data.zones.filter((zone) =>
-                  list(zone.detectorSwitchOnGates).some((gate) => gate.valid !== true || gate.requiresNewMotion === true || gate.unlocked !== true)).length} ${this.text("stref z blokadami czujek")}</span></div>
-              <p>${this.text(data.reason) || this.text("Brak globalnego opisu.")}</p>
+                ${data.limited ? nothing : html`<span class="badge">${this.icon("shield-lock-outline")}${data.zones.filter((zone) =>
+                  list(zone.detectorSwitchOnGates).some((gate) => gate.valid !== true || gate.requiresNewMotion === true || gate.unlocked !== true)).length} ${this.text("stref z blokadami czujek")}</span>`}</div>
+              ${data.limited ? nothing : html`<p>${this.text(data.reason) || this.text("Brak globalnego opisu.")}</p>
               <p class="muted">${this.text("Ostatnia istotna publikacja:")} ${this.date(data.at)}</p>
               <p class=${fresh.warning ? "warning" : "muted"} role=${fresh.warning ? "alert" : "status"}>${fresh.label}</p>
               <p class="muted">${this.text("Publikacja tylko po zmianie · Brak nowych zapisów może oznaczać stabilny stan, nie awarię.")}</p>
@@ -970,7 +976,7 @@ class AutomaticLights extends LitElement {
                 <p class="muted">${this.text("Wyzwalacz publikacji:")} ${this.trigger(data.trigger)}</p>
                 <p class="muted">${this.text("Konfiguracja:")} ${data.configVersion ?? this.text("nieznana")} · ${this.text("Wynik przebiegu:")} ${data.result ?? this.text("brak")}</p>
               </details>
-              ${data.disabled ? html`<details><summary>${this.text("Globalna encja wyłączająca")}</summary>${this.reading(data.disabled)}</details>` : ""}
+              ${data.disabled ? html`<details><summary>${this.text("Globalna encja wyłączająca")}</summary>${this.reading(data.disabled)}</details>` : ""}`}
             </section>
             <label class="search">${this.text("Szukaj strefy")}
               <input type="search" placeholder=${this.text("Nazwa lub ID strefy")} .value=${this.search}
@@ -994,7 +1000,7 @@ class AutomaticLights extends LitElement {
               this.outputFilter === "all" ? this.text("Brak stref pasujących do wyszukiwania.") : this.text("Brak stref pasujących do filtrów.") :
               this.text("Brak skonfigurowanych stref.")}</p>` : ""}
           `}
-        <footer>${this.text("Diagnostyka Node-RED · Sterowanie encjami w Home Assistant · Historia obejmuje tylko ostatnie zdarzenia")}</footer>
+        ${data?.limited ? nothing : html`<footer>${this.text("Diagnostyka Node-RED · Sterowanie encjami w Home Assistant · Historia obejmuje tylko ostatnie zdarzenia")}</footer>`}
         </div>
       </div>
     </ha-card>`;
