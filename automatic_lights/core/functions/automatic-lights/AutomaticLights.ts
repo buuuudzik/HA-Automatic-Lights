@@ -149,7 +149,7 @@ export class AutomaticLights {
   };
   private detectorPresence = new Map<string, DetectorPresence>();
   private motionConfirmations = new Map<string, {
-    since: number; endedAt: number | null; repeated: boolean; allowed: boolean;
+    since: number; startedByAt: number; endedAt: number | null; repeated: boolean; allowed: boolean;
   }>();
   private colorSchedules = new WeakMap<LightColorScheduleEntry[], (LightColorScheduleEntry & { minute: number })[]>();
 
@@ -547,6 +547,9 @@ export class AutomaticLights {
     const outputs = this.outputs(zone);
     if (!outputs.some(output => output.motionConfirmation)) return;
     const detectors = this.switchOnDetectors(zone,this.getDetectorSwitchOnGates(zone));
+    const known = this.zoneEntities(zone,"presenceDetectors").filter(detector =>
+      describeEntity(detector).availability === "available");
+    const isActive = (detector: EntityConfig) => isDetectorActive(detector,now);
     for (const output of outputs) {
       const rule = output.motionConfirmation;
       if (!rule) continue;
@@ -555,27 +558,30 @@ export class AutomaticLights {
         this.motionConfirmations.delete(key);
         continue;
       }
-      const candidates = detectors.filter(detector => !rule.detectorId || detector.id === rule.detectorId);
-      const known = candidates.filter(detector => this.describeConfiguredEntity(detector)?.availability === "available");
-      if (!known.length) {
+      const starters = known.filter(detector => detectors.includes(detector) &&
+        (!rule.detectorId || detector.id === rule.detectorId));
+      const starting = starters.filter(isActive);
+      const holding = rule.holdDetectorIds === "all" ? known :
+        known.filter(detector => starters.includes(detector) || rule.holdDetectorIds?.includes(detector.id));
+      let session = this.motionConfirmations.get(key);
+      if (session?.endedAt != null && now-session.endedAt > Math.max(rule.repeatSeconds,rule.gapSeconds)*1000) {
+        this.motionConfirmations.delete(key);
+        session = undefined;
+      }
+      if (!session) {
+        if (!starting.length) continue;
+        session = {since:now,startedByAt:Math.max(...starting.map(detector=>getEntityLastChanged(detector.id) ?? -Infinity)),
+          endedAt:null,repeated:false,allowed:false};
+        this.motionConfirmations.set(key,session);
+      }
+      if (!holding.length) {
         this.motionConfirmations.delete(key);
         continue;
       }
-      const active = known.some(detector => isDetectorActive(detector,now));
-      let session = this.motionConfirmations.get(key);
-      if (!active) {
-        if (session) {
-          session.endedAt ??= now;
-          session.allowed = false;
-          if (now-session.endedAt > Math.max(rule.repeatSeconds,rule.gapSeconds)*1000) {
-            this.motionConfirmations.delete(key);
-          }
-        }
+      if (!holding.some(isActive)) {
+        session.endedAt ??= now;
+        session.allowed = false;
         continue;
-      }
-      if (!session) {
-        session = {since:now,endedAt:null,repeated:false,allowed:false};
-        this.motionConfirmations.set(key,session);
       }
       if (session.endedAt !== null) {
         const gap = now-session.endedAt;
@@ -848,7 +854,7 @@ export class AutomaticLights {
     if (shouldBeOn && !isOn && !recoverOff && !doorOpened) {
       const gates = this.getDetectorSwitchOnGates(zone);
       const switchOnPresence = this.getPresenceDiagnostics(zone, this.switchOnDetectors(zone, gates));
-      if (!switchOnPresence.shouldBeOn) {
+      if (!switchOnPresence.shouldBeOn && output.motionConfirmation?.holdDetectorIds === undefined) {
         const blocked = gates.filter((gate) => !gate.unlocked);
         zlog("detectors cannot switch on:", blocked);
         return skip(
@@ -858,7 +864,7 @@ export class AutomaticLights {
           shouldBeOn,
         );
       }
-      presence = switchOnPresence.reason;
+      if (switchOnPresence.shouldBeOn) presence = switchOnPresence.reason;
     }
 
     if (shouldBeOn && !isOn && !this.motionConfirmed(zone,output)) {
@@ -1204,7 +1210,7 @@ export class AutomaticLights {
       const outputShouldBeOn = shouldBeOn && mode !== "only_off" && !this.linkedOutputIsOn(output);
       const outputShouldBeOff = mode !== "only_on" &&
         (!shouldBeOn || mode === "only_off" && linkedOutputIsOff);
-      if (outputShouldBeOn && !isOn && detectorBlockReason) {
+      if (outputShouldBeOn && !isOn && detectorBlockReason && output.motionConfirmation?.holdDetectorIds === undefined) {
         blockedOutput = true;
         continue;
       }
@@ -1298,6 +1304,10 @@ export class AutomaticLights {
 
     const detectors = this.switchOnDetectors(zone, this.getDetectorSwitchOnGates(zone));
     const doorOpenedAt = this.getDoorOpeningPresence(zone);
+    const startedByAt = output.motionConfirmation?.holdDetectorIds !== undefined
+      ? this.motionConfirmations.get(this.key(zone,`motionConfirmation.${output.id}`))?.startedByAt
+      : undefined;
+    if (startedByAt !== undefined && startedByAt > outputChanged) return false;
     return !hasActiveDetectorNewerThan(detectors, outputChanged, this.now()) &&
       !(doorOpenedAt !== undefined && doorOpenedAt > outputChanged);
   }

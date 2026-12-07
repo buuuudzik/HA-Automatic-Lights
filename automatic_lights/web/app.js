@@ -409,12 +409,39 @@ function motionConfirmationFields(item,zone) {
     controls.hidden = !rule
     if (!rule) return
     const role = zone.entitiesConfig.find(entity=>entity.name==='presenceDetectors')
-    const detectors = (role?.array ?? (role ? [role] : [])).filter(entity=>entity.id && entity.canSwitchOn!==false)
+    const allDetectors = (role?.array ?? (role ? [role] : [])).filter(entity=>entity.id)
+    const detectors = allDetectors.filter(entity=>entity.canSwitchOn!==false)
     const choices = [['',t('Dowolna czujka włączająca światło')],...detectors.map(entity=>[entity.id,entity.name+' · '+entity.id])]
     if (rule.detectorId && !choices.some(([id])=>id===rule.detectorId)) choices.push([rule.detectorId,rule.detectorId])
-    const [sensor,input] = selectField(t('Czujka potwierdzająca ruch'),rule.detectorId,choices)
+    const [sensor,input] = selectField(t('Czujka rozpoczynająca odliczanie'),rule.detectorId,choices)
     input.addEventListener('change',()=>{if (input.value) rule.detectorId=input.value; else delete rule.detectorId})
     controls.append(sensor)
+    const [holdMode,hold] = selectField(t('Czujki podtrzymujące ruch'),
+      rule.holdDetectorIds === 'all' ? 'all' : Array.isArray(rule.holdDetectorIds) ? 'selected' : 'starter',
+      [['starter',t('Tylko czujki rozpoczynające')],['all',t('Wszystkie czujki w strefie')],['selected',t('Wybrane czujki w strefie')]])
+    const holdList = box('stack')
+    holdList.hidden = hold.value !== 'selected'
+    for (const detector of allDetectors) {
+      const check = el('input',null,{type:'checkbox'})
+      check.checked = Array.isArray(rule.holdDetectorIds) && rule.holdDetectorIds.includes(detector.id)
+      check.addEventListener('change',()=>{
+        const ids = new Set(Array.isArray(rule.holdDetectorIds) ? rule.holdDetectorIds : [])
+        if (check.checked) ids.add(detector.id)
+        else ids.delete(detector.id)
+        rule.holdDetectorIds = [...ids]
+      })
+      const label = el('label',detector.name+' · '+detector.id,{class:'check'})
+      label.prepend(check)
+      holdList.append(label)
+    }
+    hold.addEventListener('change',()=>{
+      if (hold.value === 'all') rule.holdDetectorIds = 'all'
+      else if (hold.value === 'selected') rule.holdDetectorIds = []
+      else delete rule.holdDetectorIds
+      renderRule()
+      controls.querySelectorAll('select')[1]?.focus()
+    })
+    controls.append(box('stack',holdMode,holdList))
     for (const [key,label,min] of [['continuousSeconds','Ciągły ruch (s)',1],['repeatSeconds','Okno na ponowny ruch (s)',0],['gapSeconds','Ignoruj przerwy do (s)',0]]) {
       setField(controls,t(label),rule,key,{type:'number',min,max:3600,required:''})
     }

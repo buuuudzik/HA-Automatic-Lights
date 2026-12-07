@@ -32,7 +32,7 @@ export type EntityConfig = {
   inversed?: boolean;
   duration?: number; // seconds
   canSwitchOn?: boolean;
-  motionConfirmation?: {detectorId?: string; continuousSeconds: number; repeatSeconds: number; gapSeconds: number};
+  motionConfirmation?: {detectorId?: string; holdDetectorIds?: "all" | string[]; continuousSeconds: number; repeatSeconds: number; gapSeconds: number};
   staleSeconds?: number; // encja event: stan (timestamp) starszy niż tyle sekund = brak aktywności
   presenceFromZone?: string; // doorOpeningSensors: aktywna obecność w strefie źródłowej
   array?: EntityConfig[];
