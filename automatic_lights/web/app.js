@@ -892,7 +892,9 @@ function renderSettings() {
   const widgetAccess = el('input',null,{type:'checkbox',id:'widgets-admin-only'})
   widgetAccess.checked = draft.widgetsAdminOnly === true
   widgetAccess.addEventListener('change',()=>{draft.widgetsAdminOnly = widgetAccess.checked})
-  panel.append(box('row',widgetAccess,el('label',t('Widżety tylko dla administratorów'),{for:widgetAccess.id})))
+  const widgetAccessLabel = el('label',t('Widżety tylko dla administratorów'),{class:'check'})
+  widgetAccessLabel.prepend(widgetAccess)
+  panel.append(widgetAccessLabel)
   describeField(widgetAccess,'Po wyłączeniu zwykli użytkownicy widzą stan lamp zgodnie z uprawnieniami Home Assistanta.')
   const action = button(t('Zapisz ustawienia'), async () => {if (await save(draft)) render()}, 'primary')
   panel.append(box('row',control),el('p',t("Zatrzymuje automatyczne komendy we wszystkich strefach. Ręczne sterowanie lampami nadal działa."),{class:'muted'}),
@@ -1021,15 +1023,51 @@ function renderVirtualZones() {
 
 function renderConfigurationBackup() {
   const download = el('a',t('Pobierz kopię konfiguracji'),{class:'button',href:'api/backup',download:''})
-  const [pick,file] = field(t('Przywróć kopię albo zaimportuj konfigurację Node-RED'),'',{type:'file',accept:'application/json,.json'})
-  const restore = button(t('Importuj plik'), async () => {
-    if (!file.files[0]) {feedback(t('Wybierz plik JSON.'),true);return}
-    if (!confirm(t('Zastąpić bieżącą konfigurację i wstrzymać automatykę?'))) return
+  const file = el('input',null,{type:'file',accept:'application/json,.json',hidden:''})
+  const choose = button(t('Wybierz plik JSON'),()=>file.click())
+  const hint = el('p',t('Przeciągnij i upuść kopię JSON tutaj.'),{class:'muted'})
+  const selected = el('p',null,{role:'status',class:'muted',hidden:''})
+  const drop = box('backup-drop',hint,box('row',choose),file,selected)
+  let pending
+  const restore = button(t('Importuj plik'),async()=>{
+    if (!pending || !confirm(t('Zastąpić bieżącą konfigurację i wstrzymać automatykę?'))) return
+    const input = pending
+    choose.disabled = restore.disabled = true
     try {
-      if (await save(JSON.parse(await file.files[0].text()),false)) {zoneId = null; view = 'zones';render()}
+      if (await save(JSON.parse(await input.text()),false)) {zoneId = null; view = 'zones';render()}
     } catch (error) {feedback(t(error.message),true)}
+    finally {choose.disabled = restore.disabled = false}
   },'primary')
-  return box('block',el('h3',t('Kopia konfiguracji')),box('row',download),pick,box('row',restore))
+  restore.disabled = true
+  function selectBackup(input) {
+    if (!input || choose.disabled) return
+    pending = input
+    selected.textContent = input.name
+    selected.hidden = false
+    restore.disabled = false
+  }
+  file.addEventListener('change',()=>{
+    selectBackup(file.files[0])
+    file.value = ''
+  })
+  drop.addEventListener('dragover',event=>{
+    if (!event.dataTransfer.types.includes('Files')) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = choose.disabled ? 'none' : 'copy'
+    drop.classList.toggle('receiving',!choose.disabled)
+  })
+  drop.addEventListener('dragleave',event=>{
+    if (!drop.contains(event.relatedTarget)) drop.classList.remove('receiving')
+  })
+  drop.addEventListener('drop',event=>{
+    if (!event.dataTransfer.types.includes('Files')) return
+    event.preventDefault()
+    drop.classList.remove('receiving')
+    if (event.dataTransfer.files.length !== 1) {feedback(t('Wybierz plik JSON.'),true);return}
+    selectBackup(event.dataTransfer.files[0])
+  })
+  return box('block',el('h3',t('Kopia konfiguracji')),box('row',download),
+    el('p',t('Przywróć kopię albo zaimportuj konfigurację Node-RED'),{class:'muted'}),drop,box('row',restore))
 }
 
 function renderConfigurationExamples() {

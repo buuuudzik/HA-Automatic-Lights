@@ -311,6 +311,8 @@ export const messages = {
   "Przywróć kopię albo zaimportuj konfigurację Node-RED": ["Restore a backup or import Node-RED configuration", "Sicherung wiederherstellen oder Node-RED-Konfiguration importieren", "Restaurar una copia o importar una configuración de Node-RED"],
   "Importuj plik": ["Import file", "Datei importieren", "Importar archivo"],
   "Wybierz plik JSON.": ["Choose a JSON file.", "JSON-Datei auswählen.", "Selecciona un archivo JSON."],
+  "Wybierz plik JSON": ["Choose JSON file", "JSON-Datei auswählen", "Elegir archivo JSON"],
+  "Przeciągnij i upuść kopię JSON tutaj.": ["Drag and drop a JSON backup here.", "JSON-Sicherung hierher ziehen und ablegen.", "Arrastra y suelta aquí una copia JSON."],
   "Zastąpić bieżącą konfigurację i wstrzymać automatykę?": ["Replace the current configuration and pause automation?", "Aktuelle Konfiguration ersetzen und Automatik pausieren?", "¿Sustituir la configuración actual y pausar la automatización?"],
   "Przedpokój": ["Hallway", "Flur", "Pasillo"],
   "Czujnik ruchu, kontaktron i różna jasność za dnia i w nocy.": ["Motion sensor, door contact and different brightness levels for day and night.", "Bewegungsmelder, Türkontakt und unterschiedliche Helligkeit für Tag und Nacht.", "Sensor de movimiento, contacto de puerta y brillo distinto de día y de noche."],
