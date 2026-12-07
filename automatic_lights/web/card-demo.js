@@ -2,7 +2,7 @@ import './cards/automatic-lights.js'
 import './cards/automatic-light-zone.js'
 import './cards/automatic-lights-simulation.js'
 
-const names = {en:['Hallway','Kitchen'],pl:['Przedpokój','Kuchnia'],de:['Flur','Küche']}
+const names = {en:['Hallway','Kitchen'],pl:['Przedpokój','Kuchnia'],de:['Flur','Küche'],es:['Pasillo','Cocina']}
 
 function installPreviewElements() {
   if (!customElements.get('ha-card')) {
@@ -42,7 +42,7 @@ export function mountCardDemo(container, language, config) {
       next:requested ? Date.now() + 1800000 : null,
     }}})
     card.setConfig(config)
-    card.hass = {language,
+    card.hass = {language,locale:{language},
       connection:{async subscribeMessage(callback) {
         listener = callback
         emit()
@@ -129,6 +129,7 @@ export function mountCardDemo(container, language, config) {
     summary = {schemaVersion:1,configVersion:'demo',enabled:true,at,zones:[hall,kitchen]}
     for (const callback of subscribers) callback({summary})
     const hass = {
+      language,locale:{language},
       connection,
       states:{...states},
       config:{time_zone:Intl.DateTimeFormat().resolvedOptions().timeZone},

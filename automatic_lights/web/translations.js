@@ -1,4 +1,11 @@
 export const messages = {
+  "light.przyklad": ["light.example", "light.beispiel", "light.ejemplo"],
+  "zone.kuchnia": ["zone.kitchen", "zone.kueche", "zone.cocina"],
+  "zone.kuchnia, zone.jadalnia": ["zone.kitchen, zone.dining_room", "zone.kueche, zone.esszimmer", "zone.cocina, zone.comedor"],
+  "input_boolean.symulacja_obecnosci": ["input_boolean.presence_simulation", "input_boolean.anwesenheitssimulation", "input_boolean.simulacion_presencia"],
+  "group.domownicy": ["group.household", "group.haushalt", "group.familia"],
+  "Strefa": ["Zone", "Zone", "Zona"],
+  "Zapisz": ["Save", "Speichern", "Guardar"],
   "Widżety tylko dla administratorów": ["Widgets for administrators only", "Widgets nur für Administratoren", "Widgets solo para administradores"],
   "Po wyłączeniu zwykli użytkownicy widzą stan lamp zgodnie z uprawnieniami Home Assistanta.": ["When off, other users can see light status according to their Home Assistant permissions.", "Wenn deaktiviert, sehen andere Nutzer den Lichtstatus gemäß ihren Home-Assistant-Berechtigungen.", "Al desactivarlo, los demás usuarios ven el estado de las luces según sus permisos de Home Assistant."],
   "O aplikacji Automatic Lights": ["About Automatic Lights", "Über Automatic Lights", "Acerca de Automatic Lights"],
