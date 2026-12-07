@@ -1,0 +1,11 @@
+{
+  "title": "Automatic Lights",
+  "config": {
+    "step": {
+      "user": {"title": "Conectar Automatic Lights", "description": "Inicia la aplicación Automatic Lights y confirma la conexión al puente local de tarjetas. No se necesitan YAML ni credenciales."},
+      "discovery_confirm": {"title": "Automatic Lights descubierto", "description": "¿Conectar la aplicación Automatic Lights a Home Assistant? Esto permite ver el estado y controlar las tarjetas del panel para administradores."}
+    },
+    "error": {"cannot_connect": "No se puede conectar a la aplicación Automatic Lights. Iníciala e inténtalo de nuevo."},
+    "abort": {"already_configured": "Automatic Lights ya está configurado."}
+  }
+}
