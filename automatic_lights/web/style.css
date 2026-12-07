@@ -269,3 +269,7 @@ select.studio-select:disabled { opacity:.55; cursor:default; }
 
 .about-panel { margin-block-start: 1rem; padding-block-start: .85rem; border-top: 1px solid var(--line); }
 .about-panel > p { margin-block: .35rem; }
+
+.backup-drop {display:grid;gap:.45rem;padding:.75rem;margin:.75rem 0;border:1px dashed var(--line);border-radius:8px;background:var(--bg)}
+.backup-drop p {margin:0}
+.backup-drop.receiving {border-color:var(--accent);background:var(--active)}

@@ -28,8 +28,11 @@ export type EntityConfig = {
   name: EntityName;
   outputMode?: "auto" | "only_on" | "only_off";
   turnOffWhen?: string;
+  turnOffWhenOn?: string;
   inversed?: boolean;
   duration?: number; // seconds
+  canSwitchOn?: boolean;
+  motionConfirmation?: {detectorId?: string; holdDetectorIds?: "all" | string[]; continuousSeconds: number; repeatSeconds: number; gapSeconds: number};
   staleSeconds?: number; // encja event: stan (timestamp) starszy niż tyle sekund = brak aktywności
   presenceFromZone?: string; // doorOpeningSensors: aktywna obecność w strefie źródłowej
   array?: EntityConfig[];

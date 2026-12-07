@@ -68,10 +68,10 @@ Opcjonalna encja nieobecności pozwala uzależnić odtwarzanie od stanu pustego 
 ## Karty na dashboardzie Home Assistanta
 
 1. W panelu **Widżety** zainstaluj pliki kart i integracji.
-2. Po instalacji plików zrestartuj Home Assistant jeden raz. W **Ustawienia → Urządzenia i usługi** potwierdź wykrytą integrację **Automatic Lights**. Alternatywnie wybierz **Dodaj integrację → Automatic Lights**. Nie potrzeba YAML ani danych logowania. Istniejąca konfiguracja YAML zostanie zaimportowana automatycznie; stary wpis można potem usunąć ręcznie. Dostęp do kart pozostaje ograniczony do administratorów.
+2. Po instalacji plików zrestartuj Home Assistant jeden raz. W **Ustawienia → Urządzenia i usługi** potwierdź wykrytą integrację **Automatic Lights**. Alternatywnie wybierz **Dodaj integrację → Automatic Lights**. Nie potrzeba YAML ani danych logowania. Istniejąca konfiguracja YAML zostanie zaimportowana automatycznie; stary wpis można potem usunąć ręcznie. Konta bez uprawnień administratora widzą strefy z lampami, które mogą odczytać; pełna diagnostyka jest dostępna dla administratorów.
 3. Instalator automatycznie rejestruje trzy moduły JavaScript i aktualizuje ich wersjonowane adresy bez duplikatów. Odśwież dashboard i wklej YAML karty z panelu lub przykładu poniżej. Dla zasobów zarządzanych w YAML lub błędu rejestracji użyj sekcji **Ręczna konfiguracja zasobów**. Układ dashboardu nie jest zmieniany.
 
-**Karta symulacji obecności** pokazuje stan odtwarzania, dzień nagrania i godzinę następnego przełączenia. Administrator może włączyć lub wyłączyć symulację. Po aktualizacji zainstaluj ponownie pliki kart i integracji, a następnie zrestartuj Home Assistant.
+**Karta symulacji obecności** pokazuje stan odtwarzania, dzień nagrania i godzinę następnego przełączenia. Administrator może włączyć lub wyłączyć symulację. Po aktualizacji sprawdź zakładkę **Widżety**. Pokazuje stan plików oraz wersji integracji wczytanej przez Core. Jeśli wymaga wczytania, zrestartuj Home Assistant Core.
 
 ```yaml
 type: custom:automatic-lights-simulation

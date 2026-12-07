@@ -58,10 +58,10 @@ Eine optionale Abwesenheitsentität erlaubt es, auf einen leeren Haushalt zu war
 ## Karten für das Home-Assistant-Dashboard
 
 1. Installiere unter **Widgets** die Karten- und Integrationsdateien.
-2. Starte Home Assistant nach der Installation der Integrationsdateien einmal neu. Bestätige unter **Einstellungen → Geräte & Dienste** die entdeckte Integration **Automatic Lights**. Alternativ: **Integration hinzufügen → Automatic Lights**. YAML und Zugangsdaten sind nicht erforderlich. Bestehende YAML-Konfiguration wird automatisch importiert; der alte Eintrag kann danach manuell entfernt werden. Der Dashboard-Zugriff bleibt Administratoren vorbehalten.
+2. Starte Home Assistant nach der Installation der Integrationsdateien einmal neu. Bestätige unter **Einstellungen → Geräte & Dienste** die entdeckte Integration **Automatic Lights**. Alternativ: **Integration hinzufügen → Automatic Lights**. YAML und Zugangsdaten sind nicht erforderlich. Bestehende YAML-Konfiguration wird automatisch importiert; der alte Eintrag kann danach manuell entfernt werden. Konten ohne Administratorrechte sehen Zonen mit lesbaren Lampen; die vollständige Diagnose ist Administratoren vorbehalten.
 3. Der Installer registriert die drei JavaScript-Module automatisch und aktualisiert ihre versionierten URLs ohne Duplikate. Aktualisiere das Dashboard und füge das Karten-YAML aus dem Panel oder einem Beispiel ein. Für YAML-verwaltete Ressourcen oder Registrierungsfehler gibt es **Manuelle Ressourceneinrichtung**. Dashboard-Layouts werden nicht verändert.
 
-Die **Karte für die Anwesenheitssimulation** zeigt den Status, den Aufzeichnungstag und den nächsten Schaltvorgang. Administratoren können die Simulation ein- und ausschalten. Installiere nach dem Update die Karten- und Integrationsdateien erneut und starte Home Assistant neu.
+Die **Karte für die Anwesenheitssimulation** zeigt den Status, den Aufzeichnungstag und den nächsten Schaltvorgang. Administratoren können die Simulation ein- und ausschalten. Prüfe nach dem Update den Tab für Dashboard-Karten. Starte Home Assistant Core neu, wenn die Integration neu geladen werden muss.
 
 ```yaml
 type: custom:automatic-lights-simulation

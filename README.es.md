@@ -58,10 +58,10 @@ Una entidad de ausencia opcional permite esperar a que la casa esté vacía, por
 ## Tarjetas para el panel de Home Assistant
 
 1. En **Widgets**, instala los archivos de las tarjetas y la integración.
-2. Reinicia Home Assistant una vez después de instalar los archivos. En **Ajustes → Dispositivos y servicios**, confirma la integración **Automatic Lights** descubierta. Como alternativa, usa **Añadir integración → Automatic Lights**. No se necesitan YAML ni credenciales. La configuración YAML existente se importa automáticamente; después puedes eliminar manualmente la entrada antigua. El acceso sigue limitado a administradores.
+2. Reinicia Home Assistant una vez después de instalar los archivos. En **Ajustes → Dispositivos y servicios**, confirma la integración **Automatic Lights** descubierta. Como alternativa, usa **Añadir integración → Automatic Lights**. No se necesitan YAML ni credenciales. La configuración YAML existente se importa automáticamente; después puedes eliminar manualmente la entrada antigua. Las cuentas estándar ven las zonas con luces legibles; los administradores acceden al diagnóstico completo.
 3. El instalador registra automáticamente los tres módulos JavaScript y actualiza sus URL con versión sin duplicarlos. Actualiza el panel y pega el YAML de la tarjeta generado o un ejemplo siguiente. Para recursos gestionados en YAML o errores de registro, usa **Configuración manual de recursos**. No se modifica la distribución del panel.
 
-La **tarjeta de simulación de presencia** muestra el estado, el día de origen y el próximo cambio. Los administradores pueden activar y desactivar la simulación. Tras actualizar, vuelve a instalar los archivos de las tarjetas y de la integración y reinicia Home Assistant.
+La **tarjeta de simulación de presencia** muestra el estado, el día de origen y el próximo cambio. Los administradores pueden activar y desactivar la simulación. Tras actualizar, revisa el estado en la pestaña de tarjetas. Reinicia Home Assistant Core si se indica que falta cargar la integración.
 
 ```yaml
 type: custom:automatic-lights-simulation

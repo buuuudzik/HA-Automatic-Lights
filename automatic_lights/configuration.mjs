@@ -53,6 +53,17 @@ function entities(list, label, grouped = true) {
       continue
     }
     ensure(typeof item.id === 'string' && entityId.test(item.id), field + ' — ID encji')
+    if ('motionConfirmation' in item) {
+      const rule = item.motionConfirmation
+      ensure(record(rule) && ['continuousSeconds','repeatSeconds','gapSeconds'].every(name =>
+        seconds(rule[name]) && rule[name] <= 3600) && rule.continuousSeconds > 0 &&
+        (!rule.detectorId || typeof rule.detectorId === 'string' && entityId.test(rule.detectorId)) &&
+        (rule.holdDetectorIds === undefined || rule.holdDetectorIds === 'all' ||
+          Array.isArray(rule.holdDetectorIds) && rule.holdDetectorIds.length <= 250 &&
+          unique(rule.holdDetectorIds,value=>value) && rule.holdDetectorIds.every(id=>typeof id==='string' && entityId.test(id))),
+        field + '.motionConfirmation')
+    }
+    if ('canSwitchOn' in item) ensure(flag(item.canSwitchOn), field + '.canSwitchOn')
     if ('inversed' in item) ensure(flag(item.inversed), field + '.inversed')
     for (const name of ['duration', 'staleSeconds']) if (name in item) ensure(seconds(item[name]), field + '.' + name)
     if ('outputMode' in item) ensure(['auto','only_on','only_off'].includes(item.outputMode), field + '.outputMode')
@@ -71,6 +82,7 @@ function entities(list, label, grouped = true) {
 export function validateConfig(config) {
   ensure(record(config) && typeof config.version === 'string', 'version')
   settings(config.settings, 'settings')
+  if ('widgetsAdminOnly' in config) ensure(typeof config.widgetsAdminOnly === 'boolean', 'widgetsAdminOnly')
   entities(config.entitiesConfig, 'entitiesConfig')
   ensure(record(config.timeTriggersIndex), 'timeTriggersIndex')
   ensure(Array.isArray(config.zones) && config.zones.length <= 200 && unique(config.zones, zone => zone?.id), 'zones')
@@ -100,6 +112,19 @@ export function validateConfig(config) {
         zone.id + '.durationPresets — podaj do 20 unikalnych czasów w sekundach')
     }
     entities(zone.entitiesConfig, zone.id + '.entitiesConfig')
+    const output = zone.entitiesConfig.find(entity => entity.name === 'output')
+    const lamps = output?.array ?? (output ? [output] : [])
+    const byId = new Map(lamps.map(lamp => [lamp.id,lamp]))
+    for (const lamp of lamps) {
+      if (!('turnOffWhenOn' in lamp)) continue
+      const visited = new Set([lamp.id])
+      let target = lamp.turnOffWhenOn
+      do {
+        ensure(typeof target === 'string' && byId.has(target) && !visited.has(target), zone.id + '.turnOffWhenOn')
+        visited.add(target)
+        target = byId.get(target).turnOffWhenOn
+      } while (target !== undefined)
+    }
     if ('presenceFromZones' in zone) {
       ensure(Array.isArray(zone.presenceFromZones) && zone.presenceFromZones.every(id => ids.has(id) && id !== zone.id), zone.id + '.presenceFromZones')
     }
