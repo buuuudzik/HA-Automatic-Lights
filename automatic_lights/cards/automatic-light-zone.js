@@ -5,10 +5,11 @@ import {
   nothing,
 } from "lit";
 import {repeat} from "lit/directives/repeat.js";
+import {ScrollIntent} from "./scroll-intent.js";
 import {LiveDiagnostics} from "./live-diagnostics.mjs";
 import {timeChoices} from "../web/duration-picker.js";
 
-const CARD_VERSION = "1.6.2";
+const CARD_VERSION = "1.6.3";
 
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -140,6 +141,7 @@ class AutomaticLightZone extends LitElement {
   constructor() {
     super();
     this.diagnosticsFeed = new LiveDiagnostics(this);
+    new ScrollIntent(this);
     this.busy = false;
     this.error = "";
     this.zoneQuery = "";
@@ -491,7 +493,7 @@ class AutomaticLightZone extends LitElement {
         </label>` : nothing}
         ${visible?.length ? html`
           <div class="zone-stack" role="region" aria-label="Lista stref"
-            tabindex=${limit ? "0" : nothing}
+            ?data-scroll-intent=${Boolean(limit)} tabindex=${limit ? "0" : nothing}
             style=${limit ? `--zone-stack-height: ${limit}px` : nothing}>
             ${repeat(visible, zone => zone.id, zone => html`
               <automatic-light-zone .hass=${this.hass}
@@ -811,7 +813,8 @@ class AutomaticLightZone extends LitElement {
         border-radius:7px; color:inherit; background:var(--ha-card-background,Canvas); font:inherit; }
       .zone-stack { display:grid; grid-template-columns:minmax(0,1fr); gap:8px;
         max-height:var(--zone-stack-height,none); }
-      .zone-stack[tabindex] { overflow:auto; overscroll-behavior-y:contain; scrollbar-gutter:stable; }
+      [data-scroll-intent] { overflow:hidden; }
+      [data-scroll-intent][data-scroll-active] { overflow:auto; }
       .zone-stack > automatic-light-zone { min-width:0; }
       .zone-list-status { margin:0; color:var(--secondary-text-color,#666); font-size:.85rem; }
       .main-row { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 12px; }

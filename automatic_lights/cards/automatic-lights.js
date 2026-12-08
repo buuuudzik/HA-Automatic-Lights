@@ -6,10 +6,11 @@ import {
   css,
   nothing,
 } from "lit";
+import {ScrollIntent} from "./scroll-intent.js";
 import {LiveDiagnostics} from "./live-diagnostics.mjs";
 import {timeChoices} from "../web/duration-picker.js";
 
-const CARD_VERSION = "1.9.1";
+const CARD_VERSION = "1.9.2";
 const COMMAND_EVENT = "node-red-scripts_command";
 const SUN_OVERRIDE_SECONDS = 30 * 60;
 const STATUS_LABELS = {
@@ -249,6 +250,7 @@ class AutomaticLights extends LitElement {
   constructor() {
     super();
     this.diagnosticsFeed = new LiveDiagnostics(this);
+    new ScrollIntent(this);
     this.cardCollapsed = false;
     this.expandedZones = new Set();
     this.search = "";
@@ -940,7 +942,7 @@ class AutomaticLights extends LitElement {
     const limit = this.config.max_height;
     return html`<ha-card class=${this.config.white_background ? "white-background" : ""}>
       <div class="mini-zones" role="region" aria-label=${this.config.title}
-        tabindex=${limit ? "0" : nothing} style=${limit ? `--mini-height: ${limit}px` : nothing}>
+        ?data-scroll-intent=${Boolean(limit)} tabindex=${limit ? "0" : nothing} style=${limit ? `--mini-height: ${limit}px` : nothing}>
         ${data?.zones.length ? repeat(data.zones, zone => zone.id, zone => html`
           <automatic-light-zone .hass=${this.hass} .miniEmbedded=${true}
             .config=${{mini:true,zone_id:zone.id,"show-output-names":this.config["show-output-names"]}}>
@@ -975,6 +977,7 @@ class AutomaticLights extends LitElement {
           </button></h2>
         </header>
         <div class="card-content" ?hidden=${this.cardCollapsed}
+          ?data-scroll-intent=${Boolean(limit && !this.cardCollapsed)}
           tabindex=${limit ? "0" : nothing} role=${limit ? "region" : nothing}
           aria-label=${limit ? "Przegląd stref" : nothing}>
         ${!this.hass ? html`<p role="status">Oczekiwanie na Home Assistant…</p>` :
@@ -1043,7 +1046,7 @@ class AutomaticLights extends LitElement {
       ha-card { display: block; container-type: inline-size; color: var(--primary-text-color, #212121); }
       .card { box-sizing: border-box; max-height: var(--card-max-height, none); padding: 16px; display: flex; flex-direction: column; gap: 14px; }
       .card-content { display: flex; flex-direction: column; gap: 14px; }
-      .card-content[tabindex] { min-height: 0; overflow: auto; overscroll-behavior-y: contain; }
+      .card-content[tabindex] { min-height: 0; }
       .card-content[tabindex] > * { flex-shrink: 0; }
       .card-content[hidden] { display: none; }
       .main-header { flex-shrink: 0; }
@@ -1119,7 +1122,8 @@ class AutomaticLights extends LitElement {
       .zone-unknown { color: var(--secondary-text-color, #666); }
       .entity-control { display: inline-flex; justify-content: flex-start; align-self: flex-start; color: var(--primary-color, #0277bd); }
       .mini-zones { max-height:var(--mini-height,none); }
-      .mini-zones[tabindex] { overflow:auto; overscroll-behavior-y:contain; }
+      [data-scroll-intent] { overflow:hidden; }
+      [data-scroll-intent][data-scroll-active] { overflow:auto; }
       .mini-zones > automatic-light-zone + automatic-light-zone { border-top:1px solid var(--divider-color,#ddd); }
       .mini-status { margin:0; padding:8px; }
       .output-filters { display: flex; flex-wrap: wrap; gap: 6px; }
