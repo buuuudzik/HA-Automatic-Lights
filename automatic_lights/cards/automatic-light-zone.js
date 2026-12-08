@@ -8,7 +8,7 @@ import {repeat} from "lit/directives/repeat.js";
 import {LiveDiagnostics} from "./live-diagnostics.mjs";
 import {timeChoices} from "../web/duration-picker.js";
 
-const CARD_VERSION = "1.6.0";
+const CARD_VERSION = "1.6.1";
 
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -151,6 +151,9 @@ class AutomaticLightZone extends LitElement {
     if (config.mini !== undefined && typeof config.mini !== "boolean") {
       throw new Error("mini musi być wartością true lub false.");
     }
+    if (config["show-output-names"] !== undefined && typeof config["show-output-names"] !== "boolean") {
+      throw new Error("show-output-names musi być wartością true lub false.");
+    }
     if (config.zone_id !== undefined && (typeof config.zone_id !== "string" || !config.zone_id.trim())) {
       throw new Error("zone_id musi być niepustym identyfikatorem strefy.");
     }
@@ -187,6 +190,7 @@ class AutomaticLightZone extends LitElement {
     if (disabledEntity) serviceDomain(disabledEntity, ["input_boolean", "switch"], "disabled_entity");
     this.config = {
       mini: config.mini === true,
+      "show-output-names": config["show-output-names"] === true,
       title: typeof config.title === "string" && config.title.trim() ? config.title : null,
       light_entity: lightEntity,
       zone_id: config.zone_id,
@@ -521,19 +525,23 @@ class AutomaticLightZone extends LitElement {
     const lockLabel = automationEnabled === null ? lockState === null ? "Stan blokady niedostępny" :
       lockState ? "Strefa odblokowana" : "Strefa zablokowana" :
       automationEnabled ? "Zablokuj strefę" : "Odblokuj strefę";
+    const showNames = this.config["show-output-names"] === true;
     const row = html`<div class="mini-row">
       <strong class="mini-name" title=${title}>${title}</strong>
-      <div class="mini-actions">
+      <div class=${showNames ? "mini-actions mini-actions-named" : "mini-actions"}>
         ${lightIds.slice(0, 2).map(id => {
           const state = states[id];
           const name = state?.attributes?.friendly_name ?? zone?.outputs?.find(output => output.id === id)?.name ?? id;
           const on = state?.state === "on";
           const known = on || state?.state === "off";
           const label = `${name} · ${known ? on ? "Wyłącz światło" : "Włącz światło" : "Stan niedostępny"}`;
-          return html`<button type="button" class=${on ? "mini-on" : ""} title=${label} aria-label=${label}
+          const button = html`<button type="button" class=${on ? "mini-on" : ""} title=${label} aria-label=${label}
             aria-pressed=${String(on)} ?disabled=${this.busy || !known} @click=${() => this.toggleLight(id)}>
             <ha-icon icon=${on ? "mdi:lightbulb" : "mdi:lightbulb-outline"}></ha-icon>
           </button>`;
+          return showNames ? html`<span class="mini-output">${button}
+            <span class="mini-output-name" title=${name}>${name}</span>
+          </span>` : button;
         })}
         <button type="button" title=${lockLabel} aria-label=${lockLabel}
           ?disabled=${this.busy || automationEnabled === null}
@@ -873,6 +881,9 @@ class AutomaticLightZone extends LitElement {
       .mini-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 8px; padding:5px 8px; }
       .mini-name { min-width:0; flex:1 1 4rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.88rem; }
       .mini-actions, .mini-dialog-header { display:flex; align-items:center; gap:4px; }
+      .mini-actions-named { align-items:flex-start; flex-wrap:wrap; max-width:100%; }
+      .mini-output { display:grid; justify-items:center; gap:2px; min-width:0; max-width:5rem; }
+      .mini-output-name { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.65rem; line-height:1.15; color:var(--secondary-text-color,#666); }
       .mini-actions button, .mini-dialog-header button { display:inline-flex; align-items:center; gap:3px; padding:4px 6px; min-height:32px; white-space:nowrap; }
       .mini-actions ha-icon, .mini-dialog-header ha-icon { --mdc-icon-size:18px; }
       .mini-actions .mini-on { color:var(--primary-text-color,#212121); background:var(--state-light-active-color,#ffd56a); }

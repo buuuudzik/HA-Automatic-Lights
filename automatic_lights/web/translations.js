@@ -1,4 +1,6 @@
 export const messages = {
+  "Nazwy wyjść": ["Output names", "Namen der Ausgänge", "Nombres de las salidas"],
+  "Pokaż nazwy lamp i przełączników pod ikonami w trybie mini.": ["Show light and switch names below their icons in mini mode.", "Lampen- und Schalternamen im Mini-Modus unter den Symbolen anzeigen.", "Muestra los nombres de las luces y los interruptores bajo los iconos en modo mini."],
   "Tryb mini": ["Mini mode", "Mini-Modus", "Modo mini"],
   "Kompaktowa karta z lampami, blokadą i czasem świecenia.": ["Compact card with lights, a lock and hold time.", "Kompakte Karte mit Lampen, Sperre und Nachlaufzeit.", "Tarjeta compacta con luces, bloqueo y tiempo de encendido."],
   "Widżety tylko dla administratorów": ["Widgets for administrators only", "Widgets nur für Administratoren", "Widgets solo para administradores"],

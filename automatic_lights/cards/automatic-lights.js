@@ -9,7 +9,7 @@ import {
 import {LiveDiagnostics} from "./live-diagnostics.mjs";
 import {timeChoices} from "../web/duration-picker.js";
 
-const CARD_VERSION = "1.9.0";
+const CARD_VERSION = "1.9.1";
 const COMMAND_EVENT = "node-red-scripts_command";
 const SUN_OVERRIDE_SECONDS = 30 * 60;
 const STATUS_LABELS = {
@@ -265,6 +265,9 @@ class AutomaticLights extends LitElement {
     if (!isObject(config)) throw new Error("Konfiguracja automatic-lights musi być obiektem.");
     if (config.mini !== undefined && typeof config.mini !== "boolean") {
       throw new Error("mini musi być wartością true lub false.");
+    }
+    if (config["show-output-names"] !== undefined && typeof config["show-output-names"] !== "boolean") {
+      throw new Error("show-output-names musi być wartością true lub false.");
     }
     if (config.max_height !== undefined && (!finite(config.max_height) || config.max_height < 1)) {
       throw new Error("max_height musi być dodatnią wysokością w pikselach (co najmniej 1).");
@@ -940,7 +943,7 @@ class AutomaticLights extends LitElement {
         tabindex=${limit ? "0" : nothing} style=${limit ? `--mini-height: ${limit}px` : nothing}>
         ${data?.zones.length ? repeat(data.zones, zone => zone.id, zone => html`
           <automatic-light-zone .hass=${this.hass} .miniEmbedded=${true}
-            .config=${{mini:true,zone_id:zone.id}}>
+            .config=${{mini:true,zone_id:zone.id,"show-output-names":this.config["show-output-names"]}}>
           </automatic-light-zone>`) : html`<p class="mini-status" role="status">${error || this.diagnosticsFeed.error ||
             (data ? "Brak skonfigurowanych stref." : "Oczekiwanie na dane Automatic Lights…")}</p>`}
       </div>

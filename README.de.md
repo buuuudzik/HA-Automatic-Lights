@@ -85,6 +85,8 @@ zone_id: zone.przedpokoj
 
 Füge `mini: true` zur Zonen- oder Systemkarte hinzu. Jede Zeile zeigt den Zonennamen, bis zu zwei Lampen oder Schalter, die Automatik-Sperre und die Nachlaufzeit. Ein Klick auf die Zeit öffnet die Auswahl im Dialog.
 
+Füge neben `mini: true` die Option `show-output-names: true` hinzu, um Lampen und Schalter unter ihren Symbolen zu beschriften.
+
 Das Add-on installiert beim Start die aktuellen Kartendateien. Beim Neuladen verwendet das Dashboard dieselben Ressourcen-URLs. Ersetze frühere URLs mit `?v=…` einmalig durch die festen Adressen unter **Widgets** und lade das Dashboard neu.
 
 ## Beispieldateien und lokale Entwicklung

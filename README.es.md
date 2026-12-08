@@ -85,6 +85,8 @@ zone_id: zone.przedpokoj
 
 Añade `mini: true` a la tarjeta de zona o de sistema. Cada fila muestra el nombre de la zona, hasta dos luces o interruptores, el bloqueo y el tiempo de encendido. Pulsa el tiempo para abrir su selector en un diálogo.
 
+Añade `show-output-names: true` junto a `mini: true` para mostrar etiquetas debajo de los iconos de luces e interruptores.
+
 El complemento instala los archivos nuevos al arrancar. Al recargar el panel, las tarjetas se actualizan con las mismas URL. Si aún usas URL con `?v=…`, sustitúyelas una vez por las direcciones fijas de **Widgets** y vuelve a cargar el panel.
 
 ## Archivos de ejemplo y desarrollo local
