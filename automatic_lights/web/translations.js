@@ -1,4 +1,6 @@
 export const messages = {
+  "Pasek przewijania": ["Scrollbar", "Bildlaufleiste", "Barra de desplazamiento"],
+  "Pokaż pasek, gdy lista jest wyższa niż widoczny obszar karty.": ["Show a scrollbar when the list is taller than the visible card area.", "Bildlaufleiste anzeigen, wenn die Liste höher als der sichtbare Kartenbereich ist.", "Muestra una barra si la lista supera la altura visible de la tarjeta."],
   "Nazwy wyjść": ["Output names", "Namen der Ausgänge", "Nombres de las salidas"],
   "Pokaż nazwy lamp i przełączników pod ikonami w trybie mini.": ["Show light and switch names below their icons in mini mode.", "Lampen- und Schalternamen im Mini-Modus unter den Symbolen anzeigen.", "Muestra los nombres de las luces y los interruptores bajo los iconos en modo mini."],
   "Tryb mini": ["Mini mode", "Mini-Modus", "Modo mini"],

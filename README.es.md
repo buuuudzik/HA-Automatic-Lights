@@ -87,6 +87,8 @@ Añade `mini: true` a la tarjeta de zona o de sistema. Cada fila muestra el nomb
 
 Añade `show-output-names: true` junto a `mini: true` para mostrar etiquetas debajo de los iconos de luces e interruptores.
 
+Usa `scrollbar: true` en la tarjeta de sistema o lista de zonas para mostrar una barra arrastrable si no cabe todo el contenido. Deslizar sobre el contenido desplaza el panel. Ajusta la altura con `max_height`, cuyo valor predeterminado es 320 px con la barra activada.
+
 El complemento instala los archivos nuevos al arrancar. Al recargar el panel, las tarjetas se actualizan con las mismas URL. Si aún usas URL con `?v=…`, sustitúyelas una vez por las direcciones fijas de **Widgets** y vuelve a cargar el panel.
 
 ## Archivos de ejemplo y desarrollo local

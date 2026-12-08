@@ -6,11 +6,11 @@ import {
   css,
   nothing,
 } from "lit";
-import {ScrollIntent} from "./scroll-intent.js";
+import {CardScrollbar,cardScrollbar,cardScrollbarStyles} from "./card-scrollbar.js";
 import {LiveDiagnostics} from "./live-diagnostics.mjs";
 import {timeChoices} from "../web/duration-picker.js";
 
-const CARD_VERSION = "1.9.3";
+const CARD_VERSION = "1.9.4";
 const COMMAND_EVENT = "node-red-scripts_command";
 const SUN_OVERRIDE_SECONDS = 30 * 60;
 const STATUS_LABELS = {
@@ -250,7 +250,7 @@ class AutomaticLights extends LitElement {
   constructor() {
     super();
     this.diagnosticsFeed = new LiveDiagnostics(this);
-    new ScrollIntent(this);
+    new CardScrollbar(this);
     this.cardCollapsed = false;
     this.expandedZones = new Set();
     this.search = "";
@@ -267,6 +267,9 @@ class AutomaticLights extends LitElement {
     if (!isObject(config)) throw new Error("Konfiguracja automatic-lights musi być obiektem.");
     if (config.mini !== undefined && typeof config.mini !== "boolean") {
       throw new Error("mini musi być wartością true lub false.");
+    }
+    if (config.scrollbar !== undefined && typeof config.scrollbar !== "boolean") {
+      throw new Error("scrollbar musi być wartością true lub false.");
     }
     if (config["show-output-names"] !== undefined && typeof config["show-output-names"] !== "boolean") {
       throw new Error("show-output-names musi być wartością true lub false.");
@@ -939,16 +942,17 @@ class AutomaticLights extends LitElement {
   }
 
   renderMini({data,error}) {
-    const limit = this.config.max_height;
+    const scrollbar = this.config.scrollbar === true;
+    const limit = this.config.max_height ?? (scrollbar ? 320 : undefined);
     return html`<ha-card class=${this.config.white_background ? "white-background" : ""}>
-      <div class="mini-zones" role="region" aria-label=${this.config.title}
-        ?data-scroll-intent=${Boolean(limit)} tabindex=${limit ? "0" : nothing} style=${limit ? `--mini-height: ${limit}px` : nothing}>
+      <div class="scroll-frame"><div class="mini-zones" role="region" aria-label=${this.config.title}
+        ?data-card-scroll=${Boolean(limit)} ?data-custom-scrollbar=${scrollbar} tabindex=${limit ? "0" : nothing} style=${limit ? `--mini-height: ${limit}px` : nothing}>
         ${data?.zones.length ? repeat(data.zones, zone => zone.id, zone => html`
           <automatic-light-zone .hass=${this.hass} .miniEmbedded=${true}
             .config=${{mini:true,zone_id:zone.id,"show-output-names":this.config["show-output-names"]}}>
           </automatic-light-zone>`) : html`<p class="mini-status" role="status">${error || this.diagnosticsFeed.error ||
             (data ? "Brak skonfigurowanych stref." : "Oczekiwanie na dane Automatic Lights…")}</p>`}
-      </div>
+      </div>${cardScrollbar(scrollbar)}</div>
     </ha-card>`;
   }
 
@@ -964,7 +968,8 @@ class AutomaticLights extends LitElement {
       `${zone.name || ""} ${zone.id}`.toLocaleLowerCase("pl").includes(query) &&
       (this.outputFilter === "all" || (this.outputFilter === "on" ?
         outputReading(zone).on > 0 : outputReading(zone).tone === this.outputFilter))) || [];
-    const limit = this.config.max_height;
+    const scrollbar = this.config.scrollbar === true;
+    const limit = this.config.max_height ?? (scrollbar ? 320 : undefined);
     return html`<ha-card class=${this.config.white_background ? "white-background" : ""}>
       <div class="card" style=${limit ? `--card-max-height: ${limit}px` : nothing}>
         <header class="main-header">
@@ -976,8 +981,8 @@ class AutomaticLights extends LitElement {
             ${this.icon(this.cardCollapsed ? "chevron-down" : "chevron-up")}
           </button></h2>
         </header>
-        <div class="card-content" ?hidden=${this.cardCollapsed}
-          ?data-scroll-intent=${Boolean(limit && !this.cardCollapsed)}
+        <div class="scroll-frame" ?hidden=${this.cardCollapsed}><div class="card-content" ?hidden=${this.cardCollapsed}
+          ?data-card-scroll=${Boolean(limit)} ?data-custom-scrollbar=${scrollbar}
           tabindex=${limit ? "0" : nothing} role=${limit ? "region" : nothing}
           aria-label=${limit ? "Przegląd stref" : nothing}>
         ${!this.hass ? html`<p role="status">Oczekiwanie na Home Assistant…</p>` :
@@ -1023,13 +1028,13 @@ class AutomaticLights extends LitElement {
               "Brak skonfigurowanych stref."}</p>` : ""}
           `}
         ${data?.limited ? nothing : html`<footer>Diagnostyka Node-RED · Sterowanie encjami w Home Assistant · Historia obejmuje tylko ostatnie zdarzenia</footer>`}
-        </div>
+        </div>${cardScrollbar(scrollbar)}</div>
       </div>
     </ha-card>`;
   }
 
   static get styles() {
-    return css`
+    return [cardScrollbarStyles,css`
       :host { display: block; color: var(--primary-text-color, #212121); font-variant-numeric: tabular-nums; }
       * { box-sizing: border-box; }
       .white-background {
@@ -1048,7 +1053,7 @@ class AutomaticLights extends LitElement {
       .card-content { display: flex; flex-direction: column; gap: 14px; }
       .card-content[tabindex] { min-height: 0; }
       .card-content[tabindex] > * { flex-shrink: 0; }
-      .card-content[hidden] { display: none; }
+      .card-content[hidden], .scroll-frame[hidden] { display: none; }
       .main-header { flex-shrink: 0; }
       .main-header h2 { flex: 1; }
       .collapse-toggle { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; text-align: left; color: inherit; background: transparent; border: 0; padding: 0; min-height: 0; font: inherit; cursor: pointer; }
@@ -1122,8 +1127,6 @@ class AutomaticLights extends LitElement {
       .zone-unknown { color: var(--secondary-text-color, #666); }
       .entity-control { display: inline-flex; justify-content: flex-start; align-self: flex-start; color: var(--primary-color, #0277bd); }
       .mini-zones { max-height:var(--mini-height,none); }
-      [data-scroll-intent] { overflow:hidden; }
-      [data-scroll-intent][data-scroll-active] { overflow:auto; }
       .mini-zones > automatic-light-zone + automatic-light-zone { border-top:1px solid var(--divider-color,#ddd); }
       .mini-status { margin:0; padding:8px; }
       .output-filters { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1156,7 +1159,7 @@ class AutomaticLights extends LitElement {
         .zone, .global { padding: 10px; }
         .output-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
       }
-    `;
+    `];
   }
 }
 

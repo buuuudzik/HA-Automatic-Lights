@@ -87,6 +87,8 @@ Füge `mini: true` zur Zonen- oder Systemkarte hinzu. Jede Zeile zeigt den Zonen
 
 Füge neben `mini: true` die Option `show-output-names: true` hinzu, um Lampen und Schalter unter ihren Symbolen zu beschriften.
 
+Mit `scrollbar: true` erhält die Systemkarte oder Zonenliste bei Überlauf eine ziehbare Bildlaufleiste. Wischen im Karteninhalt scrollt das Dashboard. Die Höhe lässt sich mit `max_height` in Pixeln einstellen, standardmäßig 320 px bei aktiver Bildlaufleiste.
+
 Das Add-on installiert beim Start die aktuellen Kartendateien. Beim Neuladen verwendet das Dashboard dieselben Ressourcen-URLs. Ersetze frühere URLs mit `?v=…` einmalig durch die festen Adressen unter **Widgets** und lade das Dashboard neu.
 
 ## Beispieldateien und lokale Entwicklung

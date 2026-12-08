@@ -5,11 +5,11 @@ import {
   nothing,
 } from "lit";
 import {repeat} from "lit/directives/repeat.js";
-import {ScrollIntent} from "./scroll-intent.js";
+import {CardScrollbar,cardScrollbar,cardScrollbarStyles} from "./card-scrollbar.js";
 import {LiveDiagnostics} from "./live-diagnostics.mjs";
 import {timeChoices} from "../web/duration-picker.js";
 
-const CARD_VERSION = "1.6.4";
+const CARD_VERSION = "1.6.5";
 
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -141,7 +141,7 @@ class AutomaticLightZone extends LitElement {
   constructor() {
     super();
     this.diagnosticsFeed = new LiveDiagnostics(this);
-    new ScrollIntent(this);
+    new CardScrollbar(this);
     this.busy = false;
     this.error = "";
     this.zoneQuery = "";
@@ -152,6 +152,9 @@ class AutomaticLightZone extends LitElement {
     if (!isObject(config)) throw new Error("Konfiguracja automatic-light-zone musi być obiektem.");
     if (config.mini !== undefined && typeof config.mini !== "boolean") {
       throw new Error("mini musi być wartością true lub false.");
+    }
+    if (config.scrollbar !== undefined && typeof config.scrollbar !== "boolean") {
+      throw new Error("scrollbar musi być wartością true lub false.");
     }
     if (config["show-output-names"] !== undefined && typeof config["show-output-names"] !== "boolean") {
       throw new Error("show-output-names musi być wartością true lub false.");
@@ -192,6 +195,7 @@ class AutomaticLightZone extends LitElement {
     if (disabledEntity) serviceDomain(disabledEntity, ["input_boolean", "switch"], "disabled_entity");
     this.config = {
       mini: config.mini === true,
+      scrollbar: config.scrollbar === true,
       "show-output-names": config["show-output-names"] === true,
       title: typeof config.title === "string" && config.title.trim() ? config.title : null,
       light_entity: lightEntity,
@@ -482,7 +486,8 @@ class AutomaticLightZone extends LitElement {
       return [zone.name, zone.id, ...outputs].some(value => typeof value === "string" && value.toLocaleLowerCase("pl").includes(query));
     });
     const title = this.config.title ?? "Strefy oświetlenia";
-    const limit = this.config.max_height;
+    const scrollbar = this.config.scrollbar === true;
+    const limit = this.config.max_height ?? (scrollbar ? 320 : undefined);
     return html`<ha-card>
       <div class="card zone-list-card">
         <h2>${title}</h2>
@@ -492,14 +497,14 @@ class AutomaticLightZone extends LitElement {
             @input=${event => { this.zoneQuery = event.target.value; }}>
         </label>` : nothing}
         ${visible?.length ? html`
-          <div class="zone-stack" role="region" aria-label="Lista stref"
-            ?data-scroll-intent=${Boolean(limit)} tabindex=${limit ? "0" : nothing}
+          <div class="scroll-frame"><div class="zone-stack" role="region" aria-label="Lista stref"
+            ?data-card-scroll=${Boolean(limit)} ?data-custom-scrollbar=${scrollbar} tabindex=${limit ? "0" : nothing}
             style=${limit ? `--zone-stack-height: ${limit}px` : nothing}>
             ${repeat(visible, zone => zone.id, zone => html`
               <automatic-light-zone .hass=${this.hass}
                 .config=${{ ...this.config, title:null, zone_id:zone.id }} .miniEmbedded=${this.config.mini === true}>
               </automatic-light-zone>`)}
-          </div>` : html`<p class="zone-list-status" role="status">${zones
+          </div>${cardScrollbar(scrollbar)}</div>` : html`<p class="zone-list-status" role="status">${zones
             ? zones.length ? "Brak stref pasujących do wyszukiwania." : "Brak skonfigurowanych stref."
             : this.diagnosticsFeed.error || "Oczekiwanie na dane Automatic Lights…"}</p>`}
       </div>
@@ -801,7 +806,7 @@ class AutomaticLightZone extends LitElement {
   }
 
   static get styles() {
-    return css`
+    return [cardScrollbarStyles,css`
       :host { display: block; color: var(--primary-text-color, #212121); }
       * { box-sizing: border-box; }
       ha-card { container-type: inline-size; }
@@ -813,8 +818,6 @@ class AutomaticLightZone extends LitElement {
         border-radius:7px; color:inherit; background:var(--ha-card-background,Canvas); font:inherit; }
       .zone-stack { display:grid; grid-template-columns:minmax(0,1fr); gap:8px;
         max-height:var(--zone-stack-height,none); }
-      [data-scroll-intent] { overflow:hidden; }
-      [data-scroll-intent][data-scroll-active] { overflow:auto; }
       .zone-stack > automatic-light-zone { min-width:0; }
       .zone-list-status { margin:0; color:var(--secondary-text-color,#666); font-size:.85rem; }
       .main-row { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 12px; }
@@ -915,7 +918,7 @@ class AutomaticLightZone extends LitElement {
         .door-indicator { width: 20px; justify-content: center; }
         .duration-current { flex-direction: row; align-items: baseline; gap: 8px; }
       }
-    `;
+    `];
   }
 }
 
