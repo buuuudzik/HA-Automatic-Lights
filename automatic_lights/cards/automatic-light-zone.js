@@ -8,7 +8,7 @@ import {repeat} from "lit/directives/repeat.js";
 import {LiveDiagnostics} from "./live-diagnostics.mjs";
 import {timeChoices} from "../web/duration-picker.js";
 
-const CARD_VERSION = "1.6.1";
+const CARD_VERSION = "1.6.2";
 
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -543,7 +543,8 @@ class AutomaticLightZone extends LitElement {
             <span class="mini-output-name" title=${name}>${name}</span>
           </span>` : button;
         })}
-        <button type="button" title=${lockLabel} aria-label=${lockLabel}
+        <button type="button" class=${lockState === null ? "" : lockState ? "mini-unlocked" : "mini-locked"}
+          title=${lockLabel} aria-label=${lockLabel}
           ?disabled=${this.busy || automationEnabled === null}
           @click=${() => this.setAutomationEnabled(automationEnabled !== true)}>
           <ha-icon icon=${lockState === null ? "mdi:lock-question" : lockState ? "mdi:lock-open-outline" : "mdi:lock"}></ha-icon>
@@ -886,6 +887,10 @@ class AutomaticLightZone extends LitElement {
       .mini-output-name { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.65rem; line-height:1.15; color:var(--secondary-text-color,#666); }
       .mini-actions button, .mini-dialog-header button { display:inline-flex; align-items:center; gap:3px; padding:4px 6px; min-height:32px; white-space:nowrap; }
       .mini-actions ha-icon, .mini-dialog-header ha-icon { --mdc-icon-size:18px; }
+      .mini-actions .mini-unlocked,
+      .mini-actions .mini-unlocked:hover:not(:disabled) { color:#fff; background:#188038; border-color:#188038; }
+      .mini-actions .mini-locked,
+      .mini-actions .mini-locked:hover:not(:disabled) { color:#fff; background:#b3261e; border-color:#b3261e; }
       .mini-actions .mini-on { color:var(--primary-text-color,#212121); background:var(--state-light-active-color,#ffd56a); }
       .mini-duration-dialog { width:min(30rem, calc(100vw - 24px)); max-height:calc(100dvh - 24px); padding:14px;
         border:1px solid var(--divider-color,#ccc); border-radius:12px; color:inherit;
