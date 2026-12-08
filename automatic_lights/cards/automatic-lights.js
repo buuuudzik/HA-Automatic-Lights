@@ -1,3 +1,5 @@
+import "./automatic-light-zone.js";
+import {repeat} from "lit/directives/repeat.js";
 import {
   LitElement,
   html,
@@ -7,7 +9,7 @@ import {
 import {LiveDiagnostics} from "./live-diagnostics.mjs";
 import {timeChoices} from "../web/duration-picker.js";
 
-const CARD_VERSION = "1.8.6";
+const CARD_VERSION = "1.9.0";
 const COMMAND_EVENT = "node-red-scripts_command";
 const SUN_OVERRIDE_SECONDS = 30 * 60;
 const STATUS_LABELS = {
@@ -261,6 +263,9 @@ class AutomaticLights extends LitElement {
 
   setConfig(config) {
     if (!isObject(config)) throw new Error("Konfiguracja automatic-lights musi być obiektem.");
+    if (config.mini !== undefined && typeof config.mini !== "boolean") {
+      throw new Error("mini musi być wartością true lub false.");
+    }
     if (config.max_height !== undefined && (!finite(config.max_height) || config.max_height < 1)) {
       throw new Error("max_height musi być dodatnią wysokością w pikselach (co najmniej 1).");
     }
@@ -289,7 +294,7 @@ class AutomaticLights extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
-    this.clockTimer = window.setInterval(() => this.requestUpdate(), 1000);
+    this.clockTimer = window.setInterval(() => { if (!this.config?.mini) this.requestUpdate(); }, 1000);
   }
 
   disconnectedCallback() {
@@ -928,9 +933,24 @@ class AutomaticLights extends LitElement {
     </article>`;
   }
 
+  renderMini({data,error}) {
+    const limit = this.config.max_height;
+    return html`<ha-card class=${this.config.white_background ? "white-background" : ""}>
+      <div class="mini-zones" role="region" aria-label=${this.config.title}
+        tabindex=${limit ? "0" : nothing} style=${limit ? `--mini-height: ${limit}px` : nothing}>
+        ${data?.zones.length ? repeat(data.zones, zone => zone.id, zone => html`
+          <automatic-light-zone .hass=${this.hass} .miniEmbedded=${true}
+            .config=${{mini:true,zone_id:zone.id}}>
+          </automatic-light-zone>`) : html`<p class="mini-status" role="status">${error || this.diagnosticsFeed.error ||
+            (data ? "Brak skonfigurowanych stref." : "Oczekiwanie na dane Automatic Lights…")}</p>`}
+      </div>
+    </ha-card>`;
+  }
+
   render() {
     if (!this.config) return html``;
     const result = summaryData(this.diagnosticsFeed.summary);
+    if (this.config.mini) return this.renderMini(result);
     const data = result.data;
     const now = Date.now();
     const fresh = data ? freshness(data.at, now, this.config.stale_after_seconds) : null;
@@ -1095,6 +1115,10 @@ class AutomaticLights extends LitElement {
       .zone-disabled { color: #fff; background: var(--error-color, #b3261e); border-color: var(--error-color, #b3261e); }
       .zone-unknown { color: var(--secondary-text-color, #666); }
       .entity-control { display: inline-flex; justify-content: flex-start; align-self: flex-start; color: var(--primary-color, #0277bd); }
+      .mini-zones { max-height:var(--mini-height,none); }
+      .mini-zones[tabindex] { overflow:auto; overscroll-behavior-y:contain; }
+      .mini-zones > automatic-light-zone + automatic-light-zone { border-top:1px solid var(--divider-color,#ddd); }
+      .mini-status { margin:0; padding:8px; }
       .output-filters { display: flex; flex-wrap: wrap; gap: 6px; }
       .output-filter { justify-content: center; border-radius: 20px; font-size: .78rem; padding: 6px 10px; }
       .output-filter.selected { color: var(--primary-color, #0277bd); border-color: var(--primary-color, #0277bd); background: rgba(3, 169, 244, .1); font-weight: 600; }

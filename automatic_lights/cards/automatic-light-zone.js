@@ -8,7 +8,7 @@ import {repeat} from "lit/directives/repeat.js";
 import {LiveDiagnostics} from "./live-diagnostics.mjs";
 import {timeChoices} from "../web/duration-picker.js";
 
-const CARD_VERSION = "1.5.2";
+const CARD_VERSION = "1.6.0";
 
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -132,6 +132,8 @@ class AutomaticLightZone extends LitElement {
       zoneQuery: { state: true },
       selectedLight: { state: true },
       colorEditorOpen: { state: true },
+      durationEditorOpen: { state: true },
+      miniEmbedded: {},
     };
   }
 
@@ -146,6 +148,9 @@ class AutomaticLightZone extends LitElement {
 
   setConfig(config) {
     if (!isObject(config)) throw new Error("Konfiguracja automatic-light-zone musi być obiektem.");
+    if (config.mini !== undefined && typeof config.mini !== "boolean") {
+      throw new Error("mini musi być wartością true lub false.");
+    }
     if (config.zone_id !== undefined && (typeof config.zone_id !== "string" || !config.zone_id.trim())) {
       throw new Error("zone_id musi być niepustym identyfikatorem strefy.");
     }
@@ -181,6 +186,7 @@ class AutomaticLightZone extends LitElement {
     if (durationEntity) serviceDomain(durationEntity, ["input_number", "number"], "duration_entity");
     if (disabledEntity) serviceDomain(disabledEntity, ["input_boolean", "switch"], "disabled_entity");
     this.config = {
+      mini: config.mini === true,
       title: typeof config.title === "string" && config.title.trim() ? config.title : null,
       light_entity: lightEntity,
       zone_id: config.zone_id,
@@ -199,6 +205,7 @@ class AutomaticLightZone extends LitElement {
       icon_off: config.icon_off || null,
     };
     this.selectedLight = undefined;
+    this.durationEditorOpen = false;
   }
 
   static getStubConfig() {
@@ -206,7 +213,7 @@ class AutomaticLightZone extends LitElement {
   }
 
   getCardSize() {
-    return this.showsAllZones ? 6 : 3;
+    return this.showsAllZones ? 6 : this.config?.mini ? 1 : 3;
   }
 
   get showsAllZones() {
@@ -216,7 +223,7 @@ class AutomaticLightZone extends LitElement {
   connectedCallback() {
     super.connectedCallback();
     this.clockTimer = window.setInterval(() => {
-      if (this.zoneSnapshot()) this.requestUpdate();
+      if (!this.config?.mini && this.zoneSnapshot()) this.requestUpdate();
     }, 1000);
   }
 
@@ -374,8 +381,7 @@ class AutomaticLightZone extends LitElement {
     return light === this.lightIds(zone)[0] ? this.config.color_entity ?? light : light;
   }
 
-  async toggleLight() {
-    const id = this.lightId();
+  async toggleLight(id = this.lightId()) {
     const light = this.hass?.states?.[id];
     if (!light || !["on", "off"].includes(light.state)) {
       this.error = "Nie można przełączyć światła: jego stan jest niedostępny.";
@@ -464,7 +470,7 @@ class AutomaticLightZone extends LitElement {
 
   renderZoneList() {
     const zones = this.zones;
-    const query = this.zoneQuery.trim().toLocaleLowerCase("pl");
+    const query = this.config.mini ? "" : this.zoneQuery.trim().toLocaleLowerCase("pl");
     const visible = zones?.filter(zone => {
       const outputs = Array.isArray(zone.outputs) ? zone.outputs.flatMap(output => [output?.name, output?.id]) : [];
       return [zone.name, zone.id, ...outputs].some(value => typeof value === "string" && value.toLocaleLowerCase("pl").includes(query));
@@ -474,7 +480,7 @@ class AutomaticLightZone extends LitElement {
     return html`<ha-card>
       <div class="card zone-list-card">
         <h2>${title}</h2>
-        ${zones?.length ? html`<label class="zone-search">
+        ${zones?.length && !this.config.mini ? html`<label class="zone-search">
           <span>Szukaj strefy</span>
           <input type="search" .value=${this.zoneQuery} placeholder="Nazwa strefy lub lampy"
             @input=${event => { this.zoneQuery = event.target.value; }}>
@@ -485,13 +491,80 @@ class AutomaticLightZone extends LitElement {
             style=${limit ? `--zone-stack-height: ${limit}px` : nothing}>
             ${repeat(visible, zone => zone.id, zone => html`
               <automatic-light-zone .hass=${this.hass}
-                .config=${{ ...this.config, title:null, zone_id:zone.id }}>
+                .config=${{ ...this.config, title:null, zone_id:zone.id }} .miniEmbedded=${this.config.mini === true}>
               </automatic-light-zone>`)}
           </div>` : html`<p class="zone-list-status" role="status">${zones
             ? zones.length ? "Brak stref pasujących do wyszukiwania." : "Brak skonfigurowanych stref."
             : this.diagnosticsFeed.error || "Oczekiwanie na dane Automatic Lights…"}</p>`}
       </div>
     </ha-card>`;
+  }
+
+  durationPicker(options, onSelect) {
+    return html`<automatic-lights-duration-picker .options=${options}
+      @duration-select=${event => onSelect(event.detail)}>
+    </automatic-lights-duration-picker>`;
+  }
+
+  async openDurationEditor() {
+    this.durationEditorOpen = true;
+    await this.updateComplete;
+    const dialog = this.renderRoot.querySelector(".mini-duration-dialog");
+    if (dialog?.isConnected && !dialog.open) dialog.showModal();
+  }
+
+  renderMini(zone, lightIds, automationEnabled, durationOptions, durationText) {
+    const states = this.hass?.states ?? {};
+    const title = this.config.title ?? zone?.name ??
+      states[this.config.light_entity]?.attributes?.friendly_name ?? this.config.zone_id ?? "Światło";
+    const lockState = automationEnabled ?? (typeof zone?.automationEnabled === "boolean" ? zone.automationEnabled : null);
+    const lockLabel = automationEnabled === null ? lockState === null ? "Stan blokady niedostępny" :
+      lockState ? "Strefa odblokowana" : "Strefa zablokowana" :
+      automationEnabled ? "Zablokuj strefę" : "Odblokuj strefę";
+    const row = html`<div class="mini-row">
+      <strong class="mini-name" title=${title}>${title}</strong>
+      <div class="mini-actions">
+        ${lightIds.slice(0, 2).map(id => {
+          const state = states[id];
+          const name = state?.attributes?.friendly_name ?? zone?.outputs?.find(output => output.id === id)?.name ?? id;
+          const on = state?.state === "on";
+          const known = on || state?.state === "off";
+          const label = `${name} · ${known ? on ? "Wyłącz światło" : "Włącz światło" : "Stan niedostępny"}`;
+          return html`<button type="button" class=${on ? "mini-on" : ""} title=${label} aria-label=${label}
+            aria-pressed=${String(on)} ?disabled=${this.busy || !known} @click=${() => this.toggleLight(id)}>
+            <ha-icon icon=${on ? "mdi:lightbulb" : "mdi:lightbulb-outline"}></ha-icon>
+          </button>`;
+        })}
+        <button type="button" title=${lockLabel} aria-label=${lockLabel}
+          ?disabled=${this.busy || automationEnabled === null}
+          @click=${() => this.setAutomationEnabled(automationEnabled !== true)}>
+          <ha-icon icon=${lockState === null ? "mdi:lock-question" : lockState ? "mdi:lock-open-outline" : "mdi:lock"}></ha-icon>
+        </button>
+        <button type="button" title="Zmień czas świecenia" aria-label=${`Zmień czas świecenia · ${durationText}`}
+          aria-haspopup="dialog" ?disabled=${!durationOptions || durationOptions.disabled}
+          @click=${() => this.openDurationEditor()}>
+          <ha-icon icon="mdi:timer-outline"></ha-icon><span>${durationText}</span>
+        </button>
+      </div>
+    </div>
+    ${this.durationEditorOpen && durationOptions ? html`
+      <dialog class="mini-duration-dialog" aria-labelledby="mini-duration-title"
+        @close=${() => { this.durationEditorOpen = false; }}>
+        <div class="mini-dialog-header">
+          <h2 id="mini-duration-title">Czas świecenia · ${title}</h2>
+          <button type="button" autofocus title="Zamknij" aria-label="Zamknij"
+            @click=${event => event.currentTarget.closest("dialog").close()}>
+            <ha-icon icon="mdi:close"></ha-icon>
+          </button>
+        </div>
+        ${this.durationPicker(durationOptions, value => {
+          this.renderRoot.querySelector(".mini-duration-dialog").close();
+          void this.setDuration(value);
+        })}
+      </dialog>` : nothing}
+    ${this.error || this.diagnosticsFeed.error ? html`<p class="warning mini-warning" role="alert">
+      ${this.error || this.diagnosticsFeed.error}</p>` : nothing}`;
+    return this.miniEmbedded ? row : html`<ha-card>${row}</ha-card>`;
   }
 
   render() {
@@ -531,6 +604,19 @@ class AutomaticLightZone extends LitElement {
       : !lightIds.some(id => ["on", "off"].includes(states[id]?.state)) && "Żadna z przypisanych lamp nie jest dostępna do sterowania.";
     const disabledKnown = controls ? typeof controls.disabled === "boolean" : Boolean(disabled) && ["on", "off"].includes(disabled.state);
     const automationEnabled = disabledKnown ? controls ? !controls.disabled : disabled.state !== "on" : null;
+    const currentDuration = controls ? controls.seconds : duration ? durationValue(duration.state) : null;
+    const timeLabel = seconds => seconds === 0 && disabledId ? "Bez podtrzymania" : formatDuration(seconds);
+    const durationOptions = hasDuration ? {
+      choices:timeChoices(presets,currentDuration,timeLabel),value:currentDuration,
+      disabled:this.busy || (controls ? !controls.durationAvailable : currentDuration === null),
+      label:"Czas podtrzymania",previous:"Krótsze czasy",next:"Dłuższe czasy",custom:"Własny czas",
+      inputLabel:"Własny czas (s)",apply:"Ustaw",cancel:"Anuluj",min:controls?.min ?? duration?.attributes?.min ?? 0,
+      max:controls?.max ?? duration?.attributes?.max,step:controls?.step ?? duration?.attributes?.step,
+    } : null;
+    if (this.config.mini) {
+      return this.renderMini(zone,lightIds,automationEnabled,durationOptions,
+        finite(currentDuration) ? formatDuration(currentDuration) : "—");
+    }
     const doorKnown = Boolean(door) && ["on", "off"].includes(door.state);
     const doorOpen = !this.config.door_entity && !this.config.door_open_state && zoneDoor
       ? ["open", "closed"].includes(zoneDoor.position) ? zoneDoor.position === "open" : null
@@ -539,8 +625,6 @@ class AutomaticLightZone extends LitElement {
       !zone.guards.sunBlocksSwitchOn : null) : sunAzimuth === null
       ? null
       : sunAzimuth < this.config.sun_azimuth_threshold;
-    const currentDuration = controls ? controls.seconds : duration ? durationValue(duration.state) : null;
-    const timeLabel = seconds => seconds === 0 && disabledId ? "Bez podtrzymania" : formatDuration(seconds);
     const color = isOn ? colorHex(colorState) : null;
     const rgbSupported = colorId?.startsWith("light.") && supportsRgb(colorState);
     const temperatureRange = colorId?.startsWith("light.")
@@ -635,14 +719,7 @@ class AutomaticLightZone extends LitElement {
               <strong>Czas</strong>
               <span>${currentDuration === null ? duration?.state || "Stan niedostępny" : timeLabel(currentDuration)}</span>
             </div>
-            <automatic-lights-duration-picker
-              .options=${{choices:timeChoices(presets,currentDuration,timeLabel),value:currentDuration,
-                disabled:this.busy || (controls ? !controls.durationAvailable : currentDuration === null),
-                label:"Czas podtrzymania",previous:"Krótsze czasy",next:"Dłuższe czasy",custom:"Własny czas",
-                inputLabel:"Własny czas (s)",apply:"Ustaw",cancel:"Anuluj",min:controls?.min ?? duration?.attributes?.min ?? 0,
-                max:controls?.max ?? duration?.attributes?.max,step:controls?.step ?? duration?.attributes?.step}}
-              @duration-select=${event => this.setDuration(event.detail)}>
-            </automatic-lights-duration-picker>
+            ${this.durationPicker(durationOptions, value => this.setDuration(value))}
           </section>
         ` : ""}
         </div>
@@ -793,6 +870,19 @@ class AutomaticLightZone extends LitElement {
       button:hover:not(:disabled) { background: var(--secondary-background-color, #f5f5f5); }
       button:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
       button:disabled { opacity: .5; cursor: not-allowed; }
+      .mini-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 8px; padding:5px 8px; }
+      .mini-name { min-width:0; flex:1 1 4rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.88rem; }
+      .mini-actions, .mini-dialog-header { display:flex; align-items:center; gap:4px; }
+      .mini-actions button, .mini-dialog-header button { display:inline-flex; align-items:center; gap:3px; padding:4px 6px; min-height:32px; white-space:nowrap; }
+      .mini-actions ha-icon, .mini-dialog-header ha-icon { --mdc-icon-size:18px; }
+      .mini-actions .mini-on { color:var(--primary-text-color,#212121); background:var(--state-light-active-color,#ffd56a); }
+      .mini-duration-dialog { width:min(30rem, calc(100vw - 24px)); max-height:calc(100dvh - 24px); padding:14px;
+        border:1px solid var(--divider-color,#ccc); border-radius:12px; color:inherit;
+        background:var(--ha-card-background,var(--card-background-color,#fff)); }
+      .mini-duration-dialog::backdrop { background:rgb(0 0 0 / 48%); }
+      .mini-dialog-header { justify-content:space-between; margin-bottom:12px; }
+      .mini-dialog-header h2 { white-space:normal; overflow-wrap:anywhere; }
+      .mini-warning { padding:0 8px 5px; }
       .warning { color: var(--warning-color, #9a6200); margin: 0; font-size: .82rem; overflow-wrap: anywhere; }
       .light-warning { margin-top: 8px; }
       @container (max-width: 620px) {

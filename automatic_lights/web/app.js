@@ -1411,11 +1411,13 @@ function renderSimulation() {
 }
 
 const cardDrafts = new Map()
+const miniCardField = ['mini','Tryb mini','Kompaktowa karta z lampami, blokadą i czasem świecenia.',{choices:[['','Domyślnie'],['true','Tak']]}]
 const cardFields = {
   'automatic-lights-simulation': [
     ['title','Tytuł','Nagłówek karty. Puste pole używa domyślnego tytułu.'],
   ],
   'automatic-lights': [
+    miniCardField,
     ['title','Tytuł','Nagłówek karty. Puste pole używa domyślnego tytułu.'],
     ['max_height','Maksymalna wysokość karty (px)','Opcjonalny limit wysokości karty. Zawartość pod nagłówkiem przewija się po przekroczeniu limitu.',{type:'number',min:1,step:'any'}],
     ['time_zone','Strefa czasowa','Strefa IANA używana do wyświetlania czasu. Domyślnie strefa Home Assistanta.',{suggest:'time-zones'}],
@@ -1423,6 +1425,7 @@ const cardFields = {
     ['white_background','Białe tło','Użyj jasnego tła niezależnie od motywu Home Assistanta.',{choices:[['','Domyślnie'],['true','Tak'],['false','Nie']]}],
   ],
   'automatic-light-zone': [
+    miniCardField,
     ['zone_id','ID strefy','Wybierz strefę lub pozostaw puste ID strefy i lampy, aby pokazać wszystkie strefy.',{suggest:'zones'}],
     ['light_entity','Lampa lub przełącznik','Opcjonalnie wskaż lampę. Bez ID strefy karta dopasuje strefę po lampie.',{domains:['light','switch']}],
     ['max_height','Maksymalna wysokość listy (px)','Opcjonalny limit wysokości przewijanej listy wszystkich stref.',{type:'number',min:1,step:'any'}],
@@ -1510,7 +1513,7 @@ function cardBuilder(type, title, entityLists) {
       input.setAttribute('aria-invalid',String(!valid))
       if (!valid) invalidFields.push(key)
       if (value) config[key] = input.type === 'number' ? input.valueAsNumber :
-        key === 'white_background' ? value === 'true' : value
+        ['white_background','mini'].includes(key) ? value === 'true' : value
       draft[key] = input.value
     }
     const presets = [...presetRows.children].map(row => {

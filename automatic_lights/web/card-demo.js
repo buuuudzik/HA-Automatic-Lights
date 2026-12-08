@@ -82,6 +82,8 @@ export function mountCardDemo(container, language, config) {
     states[config.icon_entity] ??= entity('on')
     states[config.icon_entity].attributes.icon = 'mdi:lamp'
   }
+  let kitchenSeconds = 120
+  let kitchenDisabled = false
   let overrideUntil = null
   let lastCommand = null
   const card = document.createElement(type)
@@ -115,7 +117,7 @@ export function mountCardDemo(container, language, config) {
       doors:[{...reading(door,'Door'),position:'closed'}],
       guards:{disabled:reading(disabled,'Pause'),sunBlocksSwitchOn:isZone && config.sun_entity ? 245 >= (config.sun_azimuth_threshold ?? 0) : false,sunOverrideUntil:overrideUntil},
     }
-    if (isZone && !config.duration_presets?.length) {
+    if ((!isZone && config.mini) || (isZone && !config.duration_presets?.length)) {
       hall.controls = {
         seconds:Number(states[duration].state), durationAvailable:true, min:0, max:600, step:15,
         presets:config.duration_presets?.map(preset => preset.value) ?? [30,90,180],
@@ -123,8 +125,10 @@ export function mountCardDemo(container, language, config) {
       }
     }
     const kitchen = {
-      id:secondZoneId,name:labels[1],status:'in-sync',enabled:true,automationEnabled:true,at,snapshotAt:at,
+      id:secondZoneId,name:labels[1],status:'in-sync',enabled:!kitchenDisabled,automationEnabled:!kitchenDisabled,at,snapshotAt:at,
       outputs:[{...reading(secondLight,labels[1]),outputMode:'auto'}],presence:{active:false},guards:{},
+      ...(config.mini ? {controls:{seconds:kitchenSeconds,durationAvailable:true,min:0,max:600,step:15,
+        presets:[30,90,120,180],durationEntity:null,disabled:kitchenDisabled,disabledEntity:null}} : {}),
     }
     summary = {schemaVersion:1,configVersion:'demo',enabled:true,at,zones:[hall,kitchen]}
     for (const callback of subscribers) callback({summary})
@@ -146,7 +150,11 @@ export function mountCardDemo(container, language, config) {
         update()
       },
       async callApi(_method, _path, {payload}) {
-        if (payload.zone_control?.disabled !== undefined) states[disabled].state = payload.zone_control.disabled ? 'on' : 'off'
+        if (payload.zone_control?.zone === secondZoneId) {
+          if (payload.zone_control.disabled !== undefined) kitchenDisabled = payload.zone_control.disabled
+          if (payload.zone_control.duration !== undefined) kitchenSeconds = payload.zone_control.duration
+        }
+        else if (payload.zone_control?.disabled !== undefined) states[disabled].state = payload.zone_control.disabled ? 'on' : 'off'
         else if (payload.zone_control?.duration !== undefined) states[duration].state = String(payload.zone_control.duration)
         else overrideUntil = payload.ignore_sun ? new Date(Date.now() + payload.duration_seconds * 1000).toISOString() : null
         update()

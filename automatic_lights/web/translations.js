@@ -1,4 +1,6 @@
 export const messages = {
+  "Tryb mini": ["Mini mode", "Mini-Modus", "Modo mini"],
+  "Kompaktowa karta z lampami, blokadą i czasem świecenia.": ["Compact card with lights, a lock and hold time.", "Kompakte Karte mit Lampen, Sperre und Nachlaufzeit.", "Tarjeta compacta con luces, bloqueo y tiempo de encendido."],
   "Widżety tylko dla administratorów": ["Widgets for administrators only", "Widgets nur für Administratoren", "Widgets solo para administradores"],
   "Po wyłączeniu zwykli użytkownicy widzą stan lamp zgodnie z uprawnieniami Home Assistanta.": ["When off, other users can see light status according to their Home Assistant permissions.", "Wenn deaktiviert, sehen andere Nutzer den Lichtstatus gemäß ihren Home-Assistant-Berechtigungen.", "Al desactivarlo, los demás usuarios ven el estado de las luces según sus permisos de Home Assistant."],
   "O aplikacji Automatic Lights": ["About Automatic Lights", "Über Automatic Lights", "Acerca de Automatic Lights"],

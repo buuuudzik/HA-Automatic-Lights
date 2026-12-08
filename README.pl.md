@@ -93,6 +93,8 @@ type: custom:automatic-light-zone
 zone_id: zone.przedpokoj
 ```
 
+Dodaj `mini: true` w konfiguracji karty strefy albo całego systemu. Wiersz pokazuje nazwę strefy, do dwóch lamp lub przełączników, blokadę automatyki i czas świecenia. Kliknij czas, aby otworzyć wybór w osobnym oknie. Dostępność sterowania zależy od uprawnień użytkownika Home Assistant.
+
 Przy starcie dodatku zainstalowane pliki kart są odświeżane. W panelu można sprawdzić ich wersję lub zainstalować je ponownie. Jeśli dashboard nadal ładuje starszą wersję, podmień adresy istniejących zasobów na wersjonowane adresy z panelu i odśwież dashboard.
 
 ## Pliki i uruchomienie lokalne
