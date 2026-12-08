@@ -93,7 +93,7 @@ zone_id: zone.przedpokoj
 
 Add `mini: true` to either card to show a compact row with the zone name, up to two light or switch controls, an automation lock, and the hold time. Select the hold time to open its picker in a dialog. Control availability follows Home Assistant permissions.
 
-The add-on refreshes installed card files at startup. The panel can check their version or reinstall them. If the dashboard still loads old files, replace the existing resource URLs with the versioned ones shown in the panel and reload the dashboard.
+The add-on installs updated card files at startup. The dashboard loads the current files when the page reloads, using the same resource URLs. If your resources still include an old `?v=…` suffix, replace their URLs once with the stable URLs in **Widgets**, then reload the dashboard. Keep each card resource registered only once.
 
 ## Example files and local development
 

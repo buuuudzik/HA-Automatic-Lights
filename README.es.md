@@ -85,7 +85,7 @@ zone_id: zone.przedpokoj
 
 Añade `mini: true` a la tarjeta de zona o de sistema. Cada fila muestra el nombre de la zona, hasta dos luces o interruptores, el bloqueo y el tiempo de encendido. Pulsa el tiempo para abrir su selector en un diálogo.
 
-El complemento actualiza los archivos instalados de las tarjetas al arrancar. En el panel puedes comprobar la versión o reinstalarlos. Si el panel de Home Assistant sigue cargando archivos anteriores, sustituye las URL de los recursos por las direcciones con versión que muestra el complemento y vuelve a cargar el panel.
+El complemento instala los archivos nuevos al arrancar. Al recargar el panel, las tarjetas se actualizan con las mismas URL. Si aún usas URL con `?v=…`, sustitúyelas una vez por las direcciones fijas de **Widgets** y vuelve a cargar el panel.
 
 ## Archivos de ejemplo y desarrollo local
 

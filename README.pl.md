@@ -95,7 +95,7 @@ zone_id: zone.przedpokoj
 
 Dodaj `mini: true` w konfiguracji karty strefy albo całego systemu. Wiersz pokazuje nazwę strefy, do dwóch lamp lub przełączników, blokadę automatyki i czas świecenia. Kliknij czas, aby otworzyć wybór w osobnym oknie. Dostępność sterowania zależy od uprawnień użytkownika Home Assistant.
 
-Przy starcie dodatku zainstalowane pliki kart są odświeżane. W panelu można sprawdzić ich wersję lub zainstalować je ponownie. Jeśli dashboard nadal ładuje starszą wersję, podmień adresy istniejących zasobów na wersjonowane adresy z panelu i odśwież dashboard.
+Dodatek instaluje nowe pliki kart przy starcie. Po odświeżeniu dashboard pobiera bieżącą wersję pod tymi samymi adresami. Jeśli zasoby nadal mają końcówkę `?v=…`, podmień ich adresy jednorazowo na stałe adresy z zakładki **Widżety**, a potem odśwież dashboard. Każdy zasób karty zarejestruj tylko raz.
 
 ## Pliki i uruchomienie lokalne
 

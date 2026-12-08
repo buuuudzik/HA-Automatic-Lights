@@ -1,8 +1,8 @@
 import {createServer} from 'node:http'
-import {createHash} from 'node:crypto'
+import {createHash,randomUUID} from 'node:crypto'
 import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
-import {chmod, copyFile, lstat, mkdir, readdir, readFile, stat, unlink} from 'node:fs/promises'
+import {chmod, copyFile, lstat, mkdir, readdir, readFile, rename, stat, unlink, writeFile} from 'node:fs/promises'
 import {createHomeAssistant} from './home-assistant.mjs'
 import {enableIntegrationConfig, integrationConfigStatus} from './integration-config.mjs'
 import {createRuntime} from './runtime.mjs'
@@ -43,14 +43,26 @@ async function cardFiles() {
   return [...cardModules, ...chunks.map(name => 'chunks/' + name)]
 }
 
-async function cardStatus(directory,integrationDirectory,probeIntegration) {
+async function cardRelease() {
   const files = await cardFiles()
+  const assets = new Map(await Promise.all(files.map(async file => [file,await readFile(join(cardSource,file))])))
   const hash = createHash('sha256')
+  for (const [file,body] of assets) hash.update(file).update('\0').update(body)
+  const version = hash.digest('hex').slice(0,16)
+  const loader = await readFile(new URL('dashboard-loader.js',import.meta.url),'utf8')
+  return {
+    version, assets,
+    entries:new Map(cardModules.map(file => [file,Buffer.from(loader.replace('CARD_ENTRY',file))])),
+  }
+}
+
+async function cardStatus(directory,integrationDirectory,probeIntegration) {
+  const {version,assets,entries} = await cardRelease()
+  const expectedFiles = [...entries, ...[...assets].map(([file,body]) => [join(version,file),body]),
+    ['version.json',Buffer.from(JSON.stringify({version}))]]
   let present = 0
   let matches = 0
-  for (const file of files) {
-    const expected = await readFile(join(cardSource,file))
-    hash.update(file).update('\0').update(expected)
+  for (const [file,expected] of expectedFiles) {
     try {
       const installed = await readFile(join(directory,file))
       present++
@@ -59,7 +71,6 @@ async function cardStatus(directory,integrationDirectory,probeIntegration) {
       if (error.code !== 'ENOENT') throw error
     }
   }
-  const version = hash.digest('hex').slice(0,12)
   const installed = await Promise.all(integrationFiles.map(async file => {
     try {
       const expected = await readFile(join(integrationSource,file))
@@ -81,16 +92,28 @@ async function cardStatus(directory,integrationDirectory,probeIntegration) {
   }
   return {
     integrationState,coreState,
-    state:matches === files.length ? 'current' : present ? 'outdated' : 'missing',
-    resources:cardModules.map(file => '/local/automatic-lights-app/' + file + '?v=' + version),
+    state:matches === expectedFiles.length ? 'current' : present ? 'outdated' : 'missing',
+    resources:cardModules.map(file => '/local/automatic-lights-app/' + file),
   }
 }
 
 async function installCards(directory) {
-  const files = await cardFiles()
-  await mkdir(join(directory, 'chunks'), {recursive:true})
-  // Publish entry points after their dependencies are present.
-  for (const file of files.reverse()) await copyFile(join(cardSource,file), join(directory,file))
+  const {version,assets,entries} = await cardRelease()
+  const destination = join(directory,version)
+  await mkdir(join(destination,'chunks'),{recursive:true})
+  const atomic = async (target,body) => {
+    const temporary = target + '.' + randomUUID() + '.tmp'
+    try {
+      await writeFile(temporary,body)
+      await rename(temporary,target)
+    } finally {
+      await unlink(temporary).catch(error => {if (error.code !== 'ENOENT') throw error})
+    }
+  }
+  await Promise.all([...assets].map(([file,body]) => atomic(join(destination,file),body)))
+  // Switch releases only once all dependencies are available.
+  await atomic(join(directory,'version.json'),JSON.stringify({version}))
+  await Promise.all([...entries].map(([file,body]) => atomic(join(directory,file),body)))
 }
 
 async function installIntegration(directory) {

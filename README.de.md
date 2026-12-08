@@ -85,7 +85,7 @@ zone_id: zone.przedpokoj
 
 Füge `mini: true` zur Zonen- oder Systemkarte hinzu. Jede Zeile zeigt den Zonennamen, bis zu zwei Lampen oder Schalter, die Automatik-Sperre und die Nachlaufzeit. Ein Klick auf die Zeit öffnet die Auswahl im Dialog.
 
-Das Add-on aktualisiert installierte Kartendateien beim Start. Im Panel kannst du die Version prüfen oder die Karten neu installieren. Falls das Dashboard noch alte Dateien lädt, ersetze die bestehenden Ressourcen-URLs durch die versionierten Adressen aus dem Panel und lade das Dashboard neu.
+Das Add-on installiert beim Start die aktuellen Kartendateien. Beim Neuladen verwendet das Dashboard dieselben Ressourcen-URLs. Ersetze frühere URLs mit `?v=…` einmalig durch die festen Adressen unter **Widgets** und lade das Dashboard neu.
 
 ## Beispieldateien und lokale Entwicklung
 
