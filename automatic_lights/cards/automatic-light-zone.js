@@ -9,7 +9,7 @@ import {ScrollIntent} from "./scroll-intent.js";
 import {LiveDiagnostics} from "./live-diagnostics.mjs";
 import {timeChoices} from "../web/duration-picker.js";
 
-const CARD_VERSION = "1.6.3";
+const CARD_VERSION = "1.6.4";
 
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);

@@ -10,7 +10,7 @@ import {ScrollIntent} from "./scroll-intent.js";
 import {LiveDiagnostics} from "./live-diagnostics.mjs";
 import {timeChoices} from "../web/duration-picker.js";
 
-const CARD_VERSION = "1.9.2";
+const CARD_VERSION = "1.9.3";
 const COMMAND_EVENT = "node-red-scripts_command";
 const SUN_OVERRIDE_SECONDS = 30 * 60;
 const STATUS_LABELS = {

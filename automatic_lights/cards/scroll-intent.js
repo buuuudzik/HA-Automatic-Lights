@@ -1,4 +1,6 @@
 const hoverDelay = 650
+const touchHold = 200
+const touchSlop = 5
 
 export class ScrollIntent {
   constructor(host) {
@@ -31,12 +33,12 @@ export class ScrollIntent {
     listen('wheel',() => {
       if (this.mouseInside && !this.active) this.waitForHover()
     })
-    listen('pointerdown',event => {
-      this.pointerType = event.pointerType
-    })
-    listen('click',() => {
-      if (this.pointerType === 'touch') this.activate()
-    })
+    listen('touchstart',event => this.startTouch(event))
+    panel.addEventListener('touchmove',event => this.moveTouch(event),{signal,passive:false})
+    for (const name of ['touchend','touchcancel']) listen(name,() => { this.touch = null })
+    panel.addEventListener('contextmenu',event => {
+      if (this.touch && event.timeStamp - this.touch.started >= touchHold) event.preventDefault()
+    },{signal})
     listen('focus',() => {
       if (panel.matches(':focus-visible')) this.activate()
     })
@@ -45,6 +47,46 @@ export class ScrollIntent {
         this.deactivate()
       }
     })
+  }
+
+  startTouch(event) {
+    this.deactivate()
+    const panel = this.panel
+    this.touch = null
+    if (event.touches.length !== 1 || panel.scrollHeight <= panel.clientHeight ||
+        event.composedPath().some(node => node.tagName === 'DIALOG')) return
+    const finger = event.touches[0]
+    this.touch = {x:finger.clientX,y:finger.clientY,started:event.timeStamp,scrolling:false}
+  }
+
+  moveTouch(event) {
+    const gesture = this.touch
+    if (!gesture) return
+    if (event.touches.length !== 1 || !event.cancelable) {
+      this.touch = null
+      return
+    }
+    const finger = event.touches[0]
+    const distance = gesture.y - finger.clientY
+    if (!gesture.scrolling) {
+      const sideways = Math.abs(finger.clientX - gesture.x)
+      if (Math.max(Math.abs(distance),sideways) < touchSlop) return
+
+      const panel = this.panel
+      const canScroll = distance > 0
+        ? panel.scrollTop < panel.scrollHeight - panel.clientHeight
+        : panel.scrollTop > 0
+      if (event.timeStamp - gesture.started < touchHold || Math.abs(distance) <= sideways || !canScroll) {
+        this.touch = null
+        return
+      }
+      gesture.scrolling = true
+    }
+    // A native page pan cannot be redirected once it starts. Claim only the
+    // first deliberate move, then scroll this list directly until touchend.
+    event.preventDefault()
+    this.panel.scrollTop += distance
+    gesture.y = finger.clientY
   }
 
   waitForHover() {
@@ -77,6 +119,6 @@ export class ScrollIntent {
     this.listeners?.abort()
     this.panel = null
     this.mouseInside = false
-    this.pointerType = null
+    this.touch = null
   }
 }
