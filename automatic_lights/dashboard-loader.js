@@ -1,5 +1,0 @@
-const response = await fetch(new URL('./version.json',import.meta.url),{cache:'no-store'})
-if (!response.ok) throw new Error('Automatic Lights dashboard assets are unavailable')
-const {version} = await response.json()
-if (!/^[a-f0-9]{16}$/.test(version)) throw new Error('Invalid Automatic Lights dashboard version')
-await import(new URL('./' + version + '/CARD_ENTRY',import.meta.url).href)

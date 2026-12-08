@@ -24,6 +24,13 @@ const cardSource = join(root, 'web/cards')
 const cardModules = ['automatic-lights.js','automatic-light-zone.js','automatic-lights-simulation.js']
 const maxConfigBytes = 2 * 1024 * 1024
 
+const dashboardLoader = file => `const response = await fetch(new URL('./version.json',import.meta.url),{cache:'no-store'})
+if (!response.ok) throw new Error('Automatic Lights dashboard assets are unavailable')
+const {version} = await response.json()
+if (!/^[a-f0-9]{16}$/.test(version)) throw new Error('Invalid Automatic Lights dashboard version')
+await import(new URL('./' + version + '/${file}',import.meta.url).href)
+`
+
 async function json(request, limit = maxConfigBytes, limitMessage = 'Konfiguracja przekracza 2 MiB.') {
   if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
     throw Object.assign(new Error('Wymagany format application/json.'), {status:415})
@@ -49,10 +56,9 @@ async function cardRelease() {
   const hash = createHash('sha256')
   for (const [file,body] of assets) hash.update(file).update('\0').update(body)
   const version = hash.digest('hex').slice(0,16)
-  const loader = await readFile(new URL('dashboard-loader.js',import.meta.url),'utf8')
   return {
     version, assets,
-    entries:new Map(cardModules.map(file => [file,Buffer.from(loader.replace('CARD_ENTRY',file))])),
+    entries:new Map(cardModules.map(file => [file,Buffer.from(dashboardLoader(file))])),
   }
 }
 
