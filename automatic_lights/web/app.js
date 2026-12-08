@@ -1413,7 +1413,7 @@ function renderSimulation() {
 const cardDrafts = new Map()
 const miniCardField = ['mini','Tryb mini','Kompaktowa karta z lampami, blokadą i czasem świecenia.',{choices:[['','Domyślnie'],['true','Tak']]}]
 const outputNamesCardField = ['show-output-names','Nazwy wyjść','Pokaż nazwy lamp i przełączników pod ikonami w trybie mini.',{choices:[['','Domyślnie'],['true','Tak']]}]
-const scrollbarCardField = ['scrollbar','Pasek przewijania','Pokaż pasek, gdy lista jest wyższa niż widoczny obszar karty.',{choices:[['','Domyślnie'],['true','Tak']]}]
+const scrollbarCardField = ['scrollbar','Pasek przewijania','Na ekranie dotykowym pokaż pasek, gdy lista się nie mieści.',{choices:[['','Domyślnie'],['true','Tak']]}]
 const cardFields = {
   'automatic-lights-simulation': [
     ['title','Tytuł','Nagłówek karty. Puste pole używa domyślnego tytułu.'],

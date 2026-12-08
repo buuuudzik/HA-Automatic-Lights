@@ -27,12 +27,22 @@ export class CardScrollbar {
     host.addController(this)
   }
 
+  hostConnected() {
+    this.input = this.host.ownerDocument.defaultView.matchMedia('(pointer: coarse) and (hover: none)')
+    this.inputListener = () => this.host.requestUpdate()
+    this.input.addEventListener('change',this.inputListener)
+  }
+
+  get touchOnly() {
+    return this.input?.matches === true
+  }
+
   hostUpdated() {
     const frame = this.host.renderRoot.querySelector('.scroll-frame')
     const panel = frame?.querySelector(':scope > [data-custom-scrollbar]')
     const track = frame?.querySelector(':scope > .card-scrollbar')
     if (panel !== this.panel || track !== this.track) {
-      this.hostDisconnected()
+      this.detach()
       if (!panel || !track) return
       this.panel = panel
       this.track = track
@@ -96,6 +106,12 @@ export class CardScrollbar {
   }
 
   hostDisconnected() {
+    this.input?.removeEventListener('change',this.inputListener)
+    this.input = undefined
+    this.detach()
+  }
+
+  detach() {
     this.listeners?.abort()
     this.resize?.disconnect()
     this.panel = this.track = this.children = undefined

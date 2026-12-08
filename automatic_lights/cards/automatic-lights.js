@@ -10,7 +10,7 @@ import {CardScrollbar,cardScrollbar,cardScrollbarStyles} from "./card-scrollbar.
 import {LiveDiagnostics} from "./live-diagnostics.mjs";
 import {timeChoices} from "../web/duration-picker.js";
 
-const CARD_VERSION = "1.9.4";
+const CARD_VERSION = "1.9.5";
 const COMMAND_EVENT = "node-red-scripts_command";
 const SUN_OVERRIDE_SECONDS = 30 * 60;
 const STATUS_LABELS = {
@@ -250,7 +250,7 @@ class AutomaticLights extends LitElement {
   constructor() {
     super();
     this.diagnosticsFeed = new LiveDiagnostics(this);
-    new CardScrollbar(this);
+    this.cardScrollbar = new CardScrollbar(this);
     this.cardCollapsed = false;
     this.expandedZones = new Set();
     this.search = "";
@@ -942,7 +942,7 @@ class AutomaticLights extends LitElement {
   }
 
   renderMini({data,error}) {
-    const scrollbar = this.config.scrollbar === true;
+    const scrollbar = this.config.scrollbar === true && this.cardScrollbar.touchOnly;
     const limit = this.config.max_height ?? (scrollbar ? 320 : undefined);
     return html`<ha-card class=${this.config.white_background ? "white-background" : ""}>
       <div class="scroll-frame"><div class="mini-zones" role="region" aria-label=${this.config.title}
@@ -968,7 +968,7 @@ class AutomaticLights extends LitElement {
       `${zone.name || ""} ${zone.id}`.toLocaleLowerCase("pl").includes(query) &&
       (this.outputFilter === "all" || (this.outputFilter === "on" ?
         outputReading(zone).on > 0 : outputReading(zone).tone === this.outputFilter))) || [];
-    const scrollbar = this.config.scrollbar === true;
+    const scrollbar = this.config.scrollbar === true && this.cardScrollbar.touchOnly;
     const limit = this.config.max_height ?? (scrollbar ? 320 : undefined);
     return html`<ha-card class=${this.config.white_background ? "white-background" : ""}>
       <div class="card" style=${limit ? `--card-max-height: ${limit}px` : nothing}>

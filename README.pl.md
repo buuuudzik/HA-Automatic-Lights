@@ -97,7 +97,7 @@ Dodaj `mini: true` w konfiguracji karty strefy albo całego systemu. Wiersz poka
 
 Dodaj `show-output-names: true` obok `mini: true`, aby pokazać małe podpisy pod ikonami lamp i przełączników.
 
-Ustaw `scrollbar: true` w karcie systemu lub liście stref, aby pokazać przeciągany pasek, gdy cała lista się nie mieści. Przesunięcie palcem po treści karty nadal przewija dashboard. Limit wysokości w pikselach ustawisz przez `max_height`. Domyślny limit przy włączonym pasku wynosi 320 px.
+Na urządzeniu obsługiwanym głównie dotykiem ustaw `scrollbar: true` w karcie systemu lub liście stref, aby pokazać przeciągany pasek. Przesunięcie palcem po treści karty przewija dashboard. Limit ustawisz przez `max_height` w pikselach. Domyślnie pasek dotykowy korzysta z limitu 320 px. Na komputerze działa natywne przewijanie.
 
 Dodatek instaluje nowe pliki kart przy starcie. Po odświeżeniu dashboard pobiera bieżącą wersję pod tymi samymi adresami. Jeśli zasoby nadal mają końcówkę `?v=…`, podmień ich adresy jednorazowo na stałe adresy z zakładki **Widżety**, a potem odśwież dashboard. Każdy zasób karty zarejestruj tylko raz.
 

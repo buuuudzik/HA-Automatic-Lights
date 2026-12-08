@@ -9,7 +9,7 @@ import {CardScrollbar,cardScrollbar,cardScrollbarStyles} from "./card-scrollbar.
 import {LiveDiagnostics} from "./live-diagnostics.mjs";
 import {timeChoices} from "../web/duration-picker.js";
 
-const CARD_VERSION = "1.6.5";
+const CARD_VERSION = "1.6.6";
 
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -141,7 +141,7 @@ class AutomaticLightZone extends LitElement {
   constructor() {
     super();
     this.diagnosticsFeed = new LiveDiagnostics(this);
-    new CardScrollbar(this);
+    this.cardScrollbar = new CardScrollbar(this);
     this.busy = false;
     this.error = "";
     this.zoneQuery = "";
@@ -486,7 +486,7 @@ class AutomaticLightZone extends LitElement {
       return [zone.name, zone.id, ...outputs].some(value => typeof value === "string" && value.toLocaleLowerCase("pl").includes(query));
     });
     const title = this.config.title ?? "Strefy oświetlenia";
-    const scrollbar = this.config.scrollbar === true;
+    const scrollbar = this.config.scrollbar === true && this.cardScrollbar.touchOnly;
     const limit = this.config.max_height ?? (scrollbar ? 320 : undefined);
     return html`<ha-card>
       <div class="card zone-list-card">
