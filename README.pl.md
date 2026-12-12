@@ -57,6 +57,12 @@ W zakładce **Strefy** sprawdzisz bieżącą decyzję, stan czujników i blokady
 
 Czas z encji `duration` ma pierwszeństwo przed wartością ustawioną w strefie i domyślną wartością globalną. Przy skonfigurowanej encji `disabled` wartość `0` oznacza **bez podtrzymania**. Bez tej encji wartość `0` wstrzymuje automatykę strefy.
 
+## Harmonogram wyjść
+
+W zakładce **Harmonogram** wybierz lampę, przełącznik lub pomocnik logiczny i ustaw **Włącz na stałe** albo **Wyłącz na stałe**. Zaznacz dni tygodnia i opcjonalnie podaj godziny oraz datę początkową lub końcową. Puste godziny oznaczają całą dobę. Harmonogram korzysta ze strefy czasowej Home Assistant, a przedział przez północ należy do dnia, w którym się zaczyna.
+
+Gdy reguły się nakładają, obowiązuje najniższa pasująca reguła na liście. Aby automatycznie gasić światło po upływie godzin włączenia, umieść całodobową regułę **Wyłącz na stałe** nad regułą **Włącz na stałe**. Poza pasującymi regułami wyjście wraca do zwykłego sterowania. Wstrzymanie automatyki wstrzymuje też harmonogram. Kopia konfiguracji zawiera reguły harmonogramu.
+
 ## Symulacja obecności
 
 Wybierz strefy do nagrywania. Dodatek zapisuje lokalnie momenty włączenia i wyłączenia lamp przez maksymalnie 14 dni. Po zebraniu pełnego cyklu z poprzedniego dnia możesz odtworzyć go o tych samych porach lub przesunąć dzienny plan o maksymalnie 10 minut. Symulację włączysz w panelu albo własną encją, np. `input_boolean.symulacja_obecnosci`.

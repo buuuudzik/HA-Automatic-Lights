@@ -1,6 +1,6 @@
 import {decisions, messages} from './translations.js'
 
-export const languages = {en:'English', pl:'Polski', de:'Deutsch', es:'Español'}
+export const languages = {en:'English', pl:'Polski', de:'Deutsch', es:'Español', fr:'Français', it:'Italiano', pt:'Português'}
 const key = 'automatic-lights:language'
 export let preference = 'auto'
 export let language = 'en'

@@ -1,3 +1,4 @@
+import {scheduledOutputs} from './output-schedule.mjs'
 import {AutomaticLights, generateIndexedConfig, publicationFingerprint,
   SCRIPT_COMMAND_EVENT, STATE_CHANGED_EVENT, SUMMARY_KEY, useEntityStates} from './core.mjs'
 import {readConfiguration, restoreConfig, saveConfiguration} from './configuration.mjs'
@@ -15,6 +16,8 @@ export async function createRuntime(path, ha, {tickMs = 1000, now = Date.now} = 
   let lastActionError = null, fingerprint
   let stopConnection, stopTimer
   let commands = []
+  let scheduled = new Map()
+  const scheduleAttempts = new Map()
   const activeOutputs = new Set()
   const simulationReplies = new Map()
   const simulatedOn = new Map()
@@ -71,7 +74,7 @@ export async function createRuntime(path, ha, {tickMs = 1000, now = Date.now} = 
   function status() {
     return {connected, enabled:data.enabled, revision:data.revision, connectionError,
       widgetsAdminOnly:data.config.widgetsAdminOnly === true,
-      lastActionError, summary, logVersion, simulation:simulation.status(connected),
+      outputSchedule:Object.fromEntries(scheduled), lastActionError, summary, logVersion, simulation:simulation.status(connected),
       virtualZones:virtualZones.status(data.config.virtualZones ?? []),
       globalControl:zoneControls(data.config),
       zoneControls:Object.fromEntries(data.config.zones.map(zone => [zone.id,zoneControls(zone)]))}
@@ -80,7 +83,7 @@ export async function createRuntime(path, ha, {tickMs = 1000, now = Date.now} = 
   function publish(force = false) {
     const current = status()
     const next = JSON.stringify([connected, data.enabled, data.revision, connectionError, lastActionError, logVersion,
-      publicationFingerprint(summary), current.zoneControls, current.globalControl, current.simulation, current.virtualZones])
+      publicationFingerprint(summary), current.zoneControls, current.globalControl, current.simulation, current.virtualZones, current.outputSchedule])
     if (!force && next === fingerprint) return
     fingerprint = next
     for (const listener of listeners) listener(current)
@@ -126,7 +129,7 @@ export async function createRuntime(path, ha, {tickMs = 1000, now = Date.now} = 
     engine = new AutomaticLights(indexed, now, store, zone => {
       const output = zone.entitiesConfig.find(item => item.name === 'output')
       return (output?.array ?? (output ? [output] : [])).some(item => simulation.controls(item.id))
-    })
+    }, id => scheduled.has(id))
     summary = null
   }
 
@@ -147,9 +150,13 @@ export async function createRuntime(path, ha, {tickMs = 1000, now = Date.now} = 
     while (activeOutputs.size < 4 && commands.length && connected) {
       const index = commands.findIndex(({data: payload}) => !activeOutputs.has(payload.entity_id))
       if (index < 0) return
-      const [{action, data: payload, simulated, cycle}] = commands.splice(index, 1)
+      const [{action, data: payload, simulated, cycle, scheduledState}] = commands.splice(index, 1)
       const id = payload.entity_id
-      if (simulated ? !simulation.controls(id) : !data.enabled || simulation.controls(id)) continue
+      if (scheduledState) {
+        if (scheduled.get(id) !== scheduledState || states[id]?.state === scheduledState ||
+            !['on','off'].includes(states[id]?.state)) continue
+        scheduleAttempts.set(id,{state:scheduledState,at:now()})
+      } else if (scheduled.has(id) || (simulated ? !simulation.controls(id) : !data.enabled || simulation.controls(id))) continue
       const signal = simulated ? simulation.signal() : session.signal
       const [domain, service] = action.split('.')
       let replay
@@ -189,10 +196,27 @@ export async function createRuntime(path, ha, {tickMs = 1000, now = Date.now} = 
     }
   }
 
+  function syncSchedules() {
+    scheduled = connected && data.enabled && zoneControls(data.config).disabled !== true
+      ? scheduledOutputs(data.config.outputSchedule ?? [],now()) : new Map()
+    for (const id of scheduleAttempts.keys()) {
+      if (scheduled.get(id) !== scheduleAttempts.get(id).state || states[id]?.state === scheduled.get(id)) {
+        scheduleAttempts.delete(id)
+      }
+    }
+    commands = commands.filter(command => !command.scheduledState && !scheduled.has(command.data.entity_id))
+    for (const [id,state] of scheduled) {
+      if (!['on','off'].includes(states[id]?.state) || states[id].state === state ||
+          activeOutputs.has(id) || now() - (scheduleAttempts.get(id)?.at ?? -Infinity) < 5000) continue
+      commands.push({action:id.split('.')[0] + '.turn_' + state, data:{entity_id:id}, scheduledState:state})
+    }
+    sendCommands()
+  }
+
   function syncSimulation() {
     const {changed,due} = simulation.tick(connected)
-    if (changed) commands = commands.filter(({simulated,data:payload}) =>
-      !simulated && !simulation.controls(payload.entity_id))
+    if (changed) commands = commands.filter(({simulated,scheduledState,data:payload}) =>
+      scheduledState || (!simulated && !simulation.controls(payload.entity_id)))
     for (const {entity,state,cycle} of due) {
       if (!['on','off'].includes(states[entity]?.state)) continue
       commands.push({action:entity.split('.')[0] + (state === 'on' ? '.turn_on' : '.turn_off'),
@@ -260,12 +284,13 @@ export async function createRuntime(path, ha, {tickMs = 1000, now = Date.now} = 
     const id = event?.entity_id
     const before = states[id]?.state
     if (!id || !updateState(id, event.new_state)) return
+    syncSchedules()
     const after = event.new_state?.state
     const expected = simulationReplies.get(id)
     const simulated = expected && before !== after && expected.state === after && expected.until >= now()
     if (expected && (simulated || expected.until < now())) simulationReplies.delete(id)
     if (simulated) simulation.logPlayback(expected,'confirmed')
-    if (!simulated) simulation.record(id,before,after)
+    if (!simulated && !scheduled.has(id)) simulation.record(id,before,after)
     const settings = simulation.status(connected).settings
     if (id === settings.switchEntity || id === settings.awayEntity) {
       syncSimulation()
@@ -338,6 +363,7 @@ export async function createRuntime(path, ha, {tickMs = 1000, now = Date.now} = 
           }
           connected = true
           connectionError = null
+          syncSchedules()
           syncSimulation()
           evaluate(() => engine.onInit())
           publish(true)
@@ -350,10 +376,12 @@ export async function createRuntime(path, ha, {tickMs = 1000, now = Date.now} = 
           session = new AbortController()
           commands = []
           if (!live) simulation.stopPlayback()
+          syncSchedules()
           publish(true)
         },
       }, SCRIPT_COMMAND_EVENT)
       stopTimer = setInterval(() => {
+        syncSchedules()
         syncSimulation()
         if (connected && data.config.zones.length) evaluate(() => engine.onScheduleEvent())
         else {syncVirtualZones();publish()}
@@ -374,6 +402,7 @@ export async function createRuntime(path, ha, {tickMs = 1000, now = Date.now} = 
         data = next
         simulation.configure()
         prepare()
+        syncSchedules()
         syncSimulation()
         evaluate(() => engine.onInit())
         publish(true)
@@ -479,6 +508,7 @@ export async function createRuntime(path, ha, {tickMs = 1000, now = Date.now} = 
       if (!output || !(output.array ?? [output]).some(item => item.id === entity) || typeof on !== 'boolean') {
         throw new Error('Wybierz lampę skonfigurowaną w tej strefie.')
       }
+      if (scheduled.has(entity)) throw new Error('Harmonogram steruje tym wyjściem.')
       if (!connected || !['on','off'].includes(states[entity]?.state)) throw new Error('Lampa jest niedostępna.')
       const domain = entity.split('.')[0]
       await ha.request('services/' + domain + '/' + (on ? 'turn_on' : 'turn_off'), {entity_id:entity}, session.signal)

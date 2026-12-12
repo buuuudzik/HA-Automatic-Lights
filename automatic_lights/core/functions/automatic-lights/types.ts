@@ -4,7 +4,7 @@ export type ZoneStatus =
   | "no-output" | "not-evaluated";
 
 export type DecisionCode =
-  | "script_disabled" | "zone_disabled" | "zone_disabled_off" | "duration_zero" | "no_output" | "presence_simulation"
+  | "script_disabled" | "zone_disabled" | "zone_disabled_off" | "duration_zero" | "no_output" | "presence_simulation" | "output_schedule"
   | "in_sync" | "closed_door_manual_off" | "only_off"
   | "change_blocker" | "switch_on_blocker" | "manual_off_pause"
   | "sun_down" | "sun_up" | "manual_off_waiting_for_presence" | "not_evaluated"

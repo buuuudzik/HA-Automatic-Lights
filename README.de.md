@@ -47,6 +47,12 @@ Unter **Zonen** kannst du die aktuelle Entscheidung, Sensormeldungen und Sperren
 
 Eine `duration`-Entität hat Vorrang vor den Zonen- und globalen Einstellungen. Mit konfigurierter `disabled`-Entität bedeutet `0` **keine Nachlaufzeit**. Ohne sie pausiert `0` die Automatik der Zone.
 
+## Zeitplan für Ausgänge
+
+Unter **Zeitplan** lassen sich Leuchten, Schalter und boolesche Helfer ein- oder ausgeschaltet halten. Wähle die Wochentage sowie optional Uhrzeiten und Datumsgrenzen. Leere Uhrzeiten gelten ganztägig. Es gilt die Zeitzone von Home Assistant. Bei Zeiträumen über Mitternacht zählt der Starttag.
+
+Die unterste passende Regel gilt. Für eine automatische Abschaltung nach einem Einschaltzeitraum füge oberhalb der Einschaltregel eine ganztägige Aus-Regel ein. Ohne passende Regel übernimmt wieder die normale Steuerung. Beim Pausieren der Automatik pausiert auch der Zeitplan. Die Konfigurationssicherung enthält den Zeitplan.
+
 ## Anwesenheitssimulation
 
 Wähle die aufzuzeichnenden Zonen. Das Add-on speichert Schaltvorgänge bis zu 14 Tage lokal. Nach einem vollständigen Zyklus an einem früheren Tag kannst du die ursprünglichen Uhrzeiten wiedergeben oder den Tagesplan um bis zu zehn Minuten verschieben. Starte die Simulation im Panel oder über eine Entität wie `input_boolean.anwesenheitssimulation`.

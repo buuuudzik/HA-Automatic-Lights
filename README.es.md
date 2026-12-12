@@ -47,6 +47,12 @@ En **Zonas**, consulta la última decisión, las lecturas de sensores y los bloq
 
 La entidad `duration` tiene prioridad sobre el ajuste de zona y el valor global. Con una entidad `disabled` configurada, `0` significa **sin tiempo de espera**. Sin ella, `0` pausa la automatización de la zona.
 
+## Horario de salidas
+
+En **Horario** puedes mantener encendidas o apagadas luces, interruptores y ayudantes booleanos. Selecciona los días de la semana y, opcionalmente, las horas y fechas. Si dejas ambas horas vacías, la regla se aplica todo el día. Se usa la zona horaria de Home Assistant y los intervalos nocturnos se asignan al día en que empiezan.
+
+Se aplica la última regla que coincida. Para apagar al acabar una franja de encendido, coloca una regla de apagado de día completo por encima de la regla de encendido. Si no coincide ninguna regla, se recupera el control habitual. Al pausar la automatización también se pausa el horario. La copia de configuración incluye el horario.
+
 ## Simulación de presencia
 
 Elige las zonas que quieres grabar. El complemento guarda localmente los encendidos y apagados durante un máximo de 14 días. Después de registrar un ciclo completo de un día anterior, puedes reproducir las horas originales o variar el plan diario hasta diez minutos. Inicia la simulación desde el panel o con una entidad como `input_boolean.simulacion_presencia`.

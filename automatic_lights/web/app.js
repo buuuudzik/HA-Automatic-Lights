@@ -1,3 +1,4 @@
+import {scheduleText} from './schedule-text.js'
 import {timeChoices} from './duration-picker.js'
 import {durationPresets, defaultDurationPresets} from './duration-presets.js'
 import {language, preference, languages, setPreference, syncLanguage, t, decisionLabel} from './locale.js'
@@ -19,7 +20,7 @@ let editingMode = 'form'
 let exampleDraft
 let refreshZoneLog
 let refreshZoneControls, refreshGlobalControl
-let refreshQuick
+let refreshQuick, refreshSchedule
 let refreshSimulation, refreshVirtualZones
 let zoneQuery = '', zoneFilter = '', reportQuery = ''
 const pendingLights = new Set()
@@ -177,12 +178,14 @@ function lightButton(zone, output) {
     catch (error) {feedback(t(error.message),true)}
     finally {
       pendingLights.delete(output.id)
-      control.disabled = !live?.connected
+      control.disabled = !live?.connected || Boolean(live?.outputSchedule?.[output.id])
       if (!control.isConnected) renderLive()
     }
   })
   control.prepend(el('span','⏻',{'aria-hidden':'true',class:'nav-icon'}))
-  control.disabled = !live?.connected || pendingLights.has(output.id)
+  const scheduled = Boolean(live?.outputSchedule?.[output.id])
+  control.disabled = !live?.connected || pendingLights.has(output.id) || scheduled
+  if (scheduled) control.title = scheduleText('active')
   control.setAttribute('aria-label',(on ? t('Włącz: ') : t('Wyłącz: ')) + output.name)
   return control
 }
@@ -194,7 +197,7 @@ function renderQuick() {
   refreshQuick = () => {
     const visible = saved.config.zones.filter(zoneMatches)
     const signature = JSON.stringify([visible.map(zone => [zone.id,zone.name,diagnostic(zone.id)?.status,
-      diagnostic(zone.id)?.outputs.map(output => [output.id,output.name,output.state])]),live?.connected,[...pendingLights]])
+      diagnostic(zone.id)?.outputs.map(output => [output.id,output.name,output.state])]),live?.connected,live?.outputSchedule,[...pendingLights]])
     for (const control of controlsById.values()) control.refresh()
     if (signature === previous) return
     previous = signature
@@ -242,6 +245,7 @@ function renderLive() {
   refreshQuick?.()
   refreshSimulation?.(live?.simulation)
   refreshVirtualZones?.()
+  refreshSchedule?.()
   if (zoneList) {
     for (const node of zoneList.querySelectorAll('[data-zone]')) {
       const config = saved.config.zones.find(zone => zone.id === node.dataset.zone)
@@ -1000,6 +1004,7 @@ function renderVirtualZones() {
         definition.id = id.value
         entity.dataset.virtualId = id.value
         refreshVirtualZones?.()
+  refreshSchedule?.()
       }
       id.addEventListener('input',() => {definition.manualId = true;updateId()})
       name.addEventListener('input',() => {
@@ -1019,6 +1024,7 @@ function renderVirtualZones() {
     }))
     create.disabled = !availableZones.length || definitions.length >= 50
     refreshVirtualZones?.()
+  refreshSchedule?.()
   }
   refreshVirtualZones = () => {
     for (const node of list.querySelectorAll('[data-virtual-id]')) {
@@ -1726,27 +1732,121 @@ function renderCards() {
   return panel
 }
 
+function renderSchedule() {
+  const panel = section(scheduleText('title'),scheduleText('help'))
+  const rules = clone(saved.config.outputSchedule ?? [])
+  const rows = box('stack')
+  const active = box('row')
+  refreshSchedule = () => {
+    const outputs = Object.entries(live?.outputSchedule ?? {})
+    active.hidden = !outputs.length
+    const signature = JSON.stringify(outputs)
+    if (signature === active.dataset.outputs) return
+    active.dataset.outputs = signature
+    active.replaceChildren(...outputs.map(([id,state]) => pill(id + ' · ' + scheduleText(state),state === 'on' ? 'green' : '')))
+  }
+  const form = el('form',null,{class:'stack'})
+  const weekdays = [1,2,3,4,5,6,0]
+  const weekdayFormat = new Intl.DateTimeFormat(language,{weekday:'short',timeZone:'UTC'})
+  const add = button(scheduleText('add'), () => {
+    rules.push({enabled:true,entity:'',state:'on',days:[...weekdays]})
+    draw()
+    rows.lastElementChild?.querySelector('input[list]')?.focus()
+  })
+  const submit = el('button',scheduleText('save'),{type:'submit',class:'primary'})
+  function draw() {
+    rows.replaceChildren()
+    add.disabled = rules.length >= 250
+    for (const [index, rule] of rules.entries()) {
+      const row = box('panel stack')
+      const controls = box('fields')
+      const [outputField,output] = field(scheduleText('output'),rule.entity,
+        {list:'entity-list',required:'',pattern:'(light|switch|input_boolean)\\.[a-z0-9_]+'})
+      output.addEventListener('input', () => {rule.entity = output.value.trim()})
+      const [actionField,action] = selectField(scheduleText('action'),rule.state,
+        [['on',scheduleText('on')],['off',scheduleText('off')]])
+      action.addEventListener('change', () => {rule.state = action.value})
+      controls.append(outputField,actionField)
+      for (const [key,label,type] of [['start','start','time'],['end','end','time'],
+          ['from','from','date'],['until','until','date']]) {
+        setField(controls,scheduleText(label),rule,key,{type})
+      }
+      const days = el('fieldset')
+      days.append(el('legend',scheduleText('days')))
+      const choices = box('row')
+      for (const day of weekdays) {
+        const input = el('input',null,{type:'checkbox'})
+        input.checked = rule.days.includes(day)
+        input.addEventListener('change', () => {
+          rule.days = [...choices.querySelectorAll('input')].flatMap((node,i) => node.checked ? [weekdays[i]] : [])
+        })
+        const label = el('label',null,{class:'row'})
+        label.append(input,weekdayFormat.format(Date.UTC(2024,0,7 + day)))
+        choices.append(label)
+      }
+      days.append(choices)
+      const enabled = el('input',null,{type:'checkbox'})
+      enabled.checked = rule.enabled
+      enabled.addEventListener('change', () => {rule.enabled = enabled.checked})
+      const enabledLabel = el('label',null,{class:'row'})
+      enabledLabel.append(enabled,scheduleText('enabled'))
+      const move = offset => {
+        const other = index + offset
+        rules.splice(index,1)
+        rules.splice(other,0,rule)
+        draw()
+        rows.children[other].querySelector(offset < 0 ? '.schedule-up' : '.schedule-down')?.focus()
+      }
+      const up = button('↑', () => move(-1),'schedule-up')
+      const down = button('↓', () => move(1),'schedule-down')
+      up.disabled = index === 0
+      down.disabled = index === rules.length - 1
+      for (const [node,key] of [[up,'up'],[down,'down']]) {
+        node.title = scheduleText(key)
+        node.setAttribute('aria-label',node.title)
+      }
+      const remove = button(scheduleText('remove'), () => {rules.splice(index,1);draw()})
+      row.append(controls,days,box('row',enabledLabel,up,down,remove))
+      rows.append(row)
+    }
+  }
+  form.addEventListener('submit',async event => {
+    event.preventDefault()
+    if (rules.some(rule => !rule.days.length || Boolean(rule.start) !== Boolean(rule.end) ||
+      (rule.start && rule.start === rule.end) || (rule.from && rule.until && rule.from > rule.until))) {
+      feedback(scheduleText('invalid'),true)
+      return
+    }
+    if (await save({...saved.config,outputSchedule:rules}) && view === 'schedule') render()
+  })
+  draw()
+  form.append(rows,box('row',add,submit))
+  panel.append(el('p',scheduleText('timing'),{class:'muted'}),el('p',scheduleText('fallback'),{class:'muted'}),active,form)
+  return panel
+}
+
 const navigation = {
+  schedule:['Schedule','◷'],
   virtualZones:['Strefy wirtualne','◇'],
   zones:['Strefy','▤'], quick:['Dashboard','⚡'], cards:['Widżety','▦'],
   simulation:['Symulacja obecności','◴'], settings:['Ustawienia','⚙'], guide:['Przewodnik','?'],
 }
 function render() {
   $('nav').setAttribute('aria-label',t('Widoki'))
-  zoneList = report = refreshZoneLog = refreshQuick = refreshZoneControls = refreshGlobalControl = refreshSimulation = refreshVirtualZones = null
+  zoneList = report = refreshZoneLog = refreshQuick = refreshZoneControls = refreshGlobalControl = refreshSimulation = refreshVirtualZones = refreshSchedule = null
   for (const nav of document.querySelectorAll('[data-view]')) {
     const [label, icon] = navigation[nav.dataset.view]
     nav.replaceChildren(el('span',icon,{'aria-hidden':'true',class:'nav-icon'}))
     if (nav.dataset.view === 'guide') {
       nav.setAttribute('aria-label',t(label))
       nav.title = t(label)
-    } else nav.append(t(label))
+    } else nav.append(nav.dataset.view === 'schedule' ? scheduleText('title') : t(label))
     if (nav.dataset.view === view) nav.setAttribute('aria-current','page')
     else nav.removeAttribute('aria-current')
   }
   overview = box('row')
-  $('#overview').replaceChildren(el('h1',{zones:t('Sterowanie światłem'),quick:t('Dashboard'),settings:t('Ustawienia'),cards:t('Widżety'),guide:t('Przewodnik'),simulation:t('Symulacja obecności'),virtualZones:t('Strefy wirtualne')}[view]),overview)
-  $('#view').replaceChildren(({zones:renderZones,quick:renderQuick,settings:renderSettings,cards:renderCards,guide:renderGuide,simulation:renderSimulation,virtualZones:renderVirtualZones})[view]())
+  $('#overview').replaceChildren(el('h1',{schedule:scheduleText('title'),zones:t('Sterowanie światłem'),quick:t('Dashboard'),settings:t('Ustawienia'),cards:t('Widżety'),guide:t('Przewodnik'),simulation:t('Symulacja obecności'),virtualZones:t('Strefy wirtualne')}[view]),overview)
+  $('#view').replaceChildren(({schedule:renderSchedule,zones:renderZones,quick:renderQuick,settings:renderSettings,cards:renderCards,guide:renderGuide,simulation:renderSimulation,virtualZones:renderVirtualZones})[view]())
   renderLive()
 }
 
@@ -1767,7 +1867,7 @@ function openStream() {
     refreshZoneLog?.()
   }
   stream.onerror = () => {
-    live = {...live,connected:false,connectionError:t('Ponawianie połączenia z panelem…')}
+    live = {...live,connected:false,outputSchedule:{},connectionError:t('Ponawianie połączenia z panelem…')}
     renderLive()
   }
 }

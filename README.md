@@ -55,6 +55,12 @@ In **Zones**, inspect the current decision, sensor readings, and blockers. **Zon
 
 A `duration` entity overrides the zone setting and global default. With a configured `disabled` entity, `0` means **no hold time**. Without one, `0` pauses automation for that zone.
 
+## Output schedule
+
+In **Schedule**, select a light, switch or input boolean and choose **Keep on** or **Keep off**. Select weekdays, add optional start and end times, and use **From date** and **Through date** for seasonal or one-off rules. Leave the times blank for a full day. Home Assistant supplies the time zone, and overnight windows belong to the day they start.
+
+When rules overlap, the lowest matching rule wins. To turn an output off automatically after its on window, put an all-day **Keep off** rule above its **Keep on** rule. With no matching rule, control returns to normal. Pausing Automatic Lights also pauses the schedule. Configuration backups include the schedule.
+
 ## Presence simulation
 
 Choose zones to record. The add-on stores light transitions locally for up to 14 days. After recording a complete cycle from a previous day, replay it at the original times or vary the daily schedule by up to 10 minutes. Start simulation in the panel or through an entity such as `input_boolean.presence_simulation`.

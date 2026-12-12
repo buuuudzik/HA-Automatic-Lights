@@ -158,6 +158,7 @@ export class AutomaticLights {
     private now: () => number = Date.now,
     private store: StateStore = createMemoryStore(),
     private isSimulating: (zone: ZoneConfigIndexed) => boolean = () => false,
+    private isScheduled: (id: string) => boolean = () => false,
   ) {}
 
   onInit(): LightCommand[] {
@@ -911,6 +912,9 @@ export class AutomaticLights {
     recoverOff = false,
     colorProfile?: OutputColorProfile,
   ): ZoneDecision {
+    if (this.isScheduled(output.id)) {
+      return {commands: [], status: "paused", code: "output_schedule", reason: "harmonogram steruje tym wyjściem"};
+    }
     const colorData = shouldBeOn
       ? colorProfile?.data ?? getColorData(output, getEntityState(output.id)?.attributes)
       : undefined;
@@ -1432,7 +1436,7 @@ export class AutomaticLights {
    * ręczne wyłączenie wstrzymuje automat, ręczne włączenie znosi wstrzymanie.
    */
   private trackManualChange(zone: ZoneConfigIndexed, event: StateChangedEvent): boolean {
-    if (this.isSimulating(zone)) return false;
+    if (this.isSimulating(zone) || this.isScheduled(event.payload.entity_id)) return false;
     if (Array.isArray(getZoneEntityConfig(zone, "output"))) {
       const output = this.outputs(zone).find((item) => item.id === event.payload.entity_id);
       if (!output) return false;

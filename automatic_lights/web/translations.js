@@ -430,6 +430,7 @@ export const messages = {
 }
 
 export const decisions = {
+  output_schedule:["Schedule controls this output","Der Zeitplan steuert diesen Ausgang","El horario controla esta salida"],
   presence_simulation:["Presence simulation controls this zone","Die Anwesenheitssimulation steuert diese Zone","La simulación de presencia controla esta zona"],
   script_disabled:['Automation is paused','Die Automatik pausiert', "La automatización global está desactivada"],
   zone_disabled:['Zone automation is disabled','Die Zonenautomatik ist deaktiviert', "La automatización de la zona está desactivada"],
