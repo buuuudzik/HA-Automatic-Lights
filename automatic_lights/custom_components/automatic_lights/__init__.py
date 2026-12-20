@@ -6,7 +6,7 @@ import json
 import aiohttp
 import voluptuous as vol
 
-from homeassistant.auth.permissions.const import POLICY_READ
+from homeassistant.auth.permissions.const import POLICY_CONTROL, POLICY_READ
 from homeassistant.components import websocket_api
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import callback
@@ -54,7 +54,7 @@ async def async_setup(hass, config):
     @callback
     def widget_info(hass, connection, msg):
         """Report which dashboard access protocol is running in Home Assistant."""
-        connection.send_result(msg["id"], {"accessVersion": 1})
+        connection.send_result(msg["id"], {"accessVersion": 2})
 
     @websocket_api.websocket_command({"type": "automatic_lights/subscribe"})
     @callback
@@ -110,6 +110,30 @@ async def async_setup(hass, config):
     )
     @websocket_api.async_response
     async def set_simulation(hass, connection, msg):
+        await post_control(connection, msg, "simulation", {"enabled": msg["enabled"]})
+
+    @websocket_api.websocket_command({
+        "type": "automatic_lights/set_zone",
+        vol.Required("zone"): str,
+        vol.Exclusive("disabled", "change"): bool,
+        vol.Exclusive("duration", "change"): vol.Any(int, float),
+    })
+    @websocket_api.async_response
+    async def set_zone(hass, connection, msg):
+        role = "disabled" if "disabled" in msg else "duration"
+        user = connection.user
+        zone = next((z for z in (summary or {}).get("zones", []) if z["id"] == msg["zone"]), None)
+        if (not zone or role not in msg or "revision" not in summary
+                or (not user.is_admin and (summary.get("widgetsAdminOnly")
+                    or not _can_control(zone, user.permissions.check_entity, role)))):
+            connection.send_error(msg["id"], "unauthorized", "Zone control unavailable.")
+            return
+        await post_control(connection, msg, "zone", {
+            "zone": zone["id"], role: msg[role], "revision": summary["revision"],
+            "admin": user.is_admin,
+        })
+
+    async def post_control(connection, msg, endpoint, payload):
         connector = aiohttp.UnixConnector(
             path=hass.config.path(".automatic_lights", "cards.sock")
         )
@@ -118,15 +142,15 @@ async def async_setup(hass, config):
                 connector=connector, timeout=aiohttp.ClientTimeout(total=10)
             ) as session:
                 async with session.post(
-                    "http://localhost/simulation", json={"enabled": msg["enabled"]}
+                    f"http://localhost/{endpoint}", json=payload
                 ) as response:
                     result = await response.json()
                     if response.status >= 400:
-                        connection.send_error(msg["id"], "simulation_error", result["error"])
+                        connection.send_error(msg["id"], f"{endpoint}_error", result["error"])
                         return
         except (aiohttp.ClientError, TimeoutError, OSError, ValueError):
             connection.send_error(
-                msg["id"], "simulation_unavailable", "Automatic Lights is unavailable."
+                msg["id"], f"{endpoint}_unavailable", "Automatic Lights is unavailable."
             )
             return
         connection.send_result(msg["id"], result)
@@ -140,6 +164,7 @@ async def async_setup(hass, config):
     websocket_api.async_register_command(hass, widget_info)
     websocket_api.async_register_command(hass, subscribe)
     websocket_api.async_register_command(hass, set_simulation)
+    websocket_api.async_register_command(hass, set_zone)
     return True
 
 
@@ -161,8 +186,32 @@ def _state_message(previous, current):
     }
 
 
+def _can_control(zone, check, role):
+    outputs = zone.get("outputs") or []
+    controls = zone.get("controls") or {}
+    helper = controls.get(role + "Entity")
+
+    def allowed(entity):
+        return entity and check(entity, POLICY_READ) and check(entity, POLICY_CONTROL)
+
+    return bool(controls and outputs and all(allowed(o.get("id")) for o in outputs)
+                and (helper is None or allowed(helper)))
+
+
+def _card_controls(zone, check):
+    source = zone.get("controls") or {}
+    result = {"disabled": None, "durationAvailable": False, "seconds": None}
+    if _can_control(zone, check, "disabled"):
+        for key in ("disabled", "disabledEntity", "disabledInversed"):
+            result[key] = source.get(key)
+    if _can_control(zone, check, "duration"):
+        for key in ("durationEntity", "durationAvailable", "seconds", "min", "max", "step", "presets"):
+            result[key] = source.get(key)
+    return result
+
+
 def _card_summary(summary, check_entity):
-    """Expose visible light output state without internal diagnostics or controls."""
+    """Expose visible light output state and permitted controls without internal diagnostics."""
     if summary is None:
         return None
     zones = []
@@ -184,6 +233,7 @@ def _card_summary(summary, check_entity):
                 "name": zone.get("name"),
                 "automationEnabled": zone.get("automationEnabled"),
                 "outputs": outputs,
+                "controls": _card_controls(zone, check_entity),
             })
     simulation = summary.get("simulation") or {}
     return {

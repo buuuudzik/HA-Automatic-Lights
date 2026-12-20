@@ -39,7 +39,7 @@ export function setPreference(value) {
   syncLanguage()
 }
 
-const translated = values => values?.[{en:0,de:1,es:2}[language]] ?? values?.[0]
+const translated = values => values?.[{en:0,de:1,es:2,fr:3,it:4,pt:5}[language]] ?? values?.[0]
 
 export const t = value => language === 'pl' ? value : translated(messages[value]) ?? value
 

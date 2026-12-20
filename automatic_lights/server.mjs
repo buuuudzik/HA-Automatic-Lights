@@ -91,7 +91,7 @@ async function cardStatus(directory,integrationDirectory,probeIntegration) {
   let coreState = 'unknown'
   if (probeIntegration && integrationState === 'current') {
     try {
-      coreState = (await probeIntegration()).accessVersion === 1 ? 'current' : 'restart'
+      coreState = (await probeIntegration()).accessVersion === 2 ? 'current' : 'restart'
     } catch (error) {
       if (error.code === 'unknown_command') coreState = 'restart'
     }
@@ -153,6 +153,16 @@ export async function startCardBridge(runtime, directory) {
     if (error.code !== 'ENOENT') throw error
   }
   const server = createServer(async (request,response) => {
+    if (request.method === 'POST' && request.url === '/zone') {
+      response.setHeader('Content-Type',contentTypes.json)
+      try {
+        await runtime.setWidgetControl(await json(request))
+        response.end('{}')
+      } catch {
+        response.writeHead(400).end(JSON.stringify({error:'Zone control unavailable.'}))
+      }
+      return
+    }
     if (request.method === 'POST' && request.url === '/simulation') {
       response.setHeader('Content-Type',contentTypes.json)
       try {
@@ -170,8 +180,8 @@ export async function startCardBridge(runtime, directory) {
     }
     response.writeHead(200, {'Content-Type':'application/x-ndjson'})
     let last
-    const unsubscribe = runtime.subscribe(({connected, summary, simulation, widgetsAdminOnly}) => {
-      const current = JSON.stringify(connected && summary ? {...summary,widgetsAdminOnly,simulation:{
+    const unsubscribe = runtime.subscribe(({connected, summary, simulation, widgetsAdminOnly, revision}) => {
+      const current = JSON.stringify(connected && summary ? {...summary,revision,widgetsAdminOnly,simulation:{
         requested:simulation.requested,phase:simulation.phase,source:simulation.source,next:simulation.next,
       }} : null)
       if (current === last) return

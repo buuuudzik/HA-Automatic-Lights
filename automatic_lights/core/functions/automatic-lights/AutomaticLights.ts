@@ -1321,8 +1321,26 @@ export class AutomaticLights {
   }
 
   // Ręczne włączenie traktowane jako sygnał obecności (bez duration czujki)
+  private clearManualDuration(zone: ZoneConfigIndexed) {
+    if (this.store.get(this.key(zone, "manualDuration")) === undefined) return;
+    this.store.set(this.key(zone, "manualDuration"), undefined);
+    this.store.set(this.key(zone, "manualOnAt"), 0);
+  }
+
+  private manualSeconds(zone: ZoneConfigIndexed) {
+    const key = isSunUp(this.config) ? "manualDaySeconds" : isSunDown(this.config) ? "manualNightSeconds" : null;
+    return key ? this.getZoneSettingValue(zone, key) : undefined;
+  }
+
+  private recordManualOn(zone: ZoneConfigIndexed) {
+    const seconds = this.manualSeconds(zone);
+    this.store.set(this.key(zone, "manualDuration"), seconds);
+    this.store.set(this.key(zone, "manualOnAt"), this.now());
+  }
+
   private getManualOnPresence(zone: ZoneConfigIndexed): number | undefined {
-    if (!this.getZoneSettingValue(zone, "treatManualSwitchOnAsPresenceTrigger"))
+    if (this.store.get(this.key(zone, "manualDuration")) === undefined &&
+        !this.getZoneSettingValue(zone, "treatManualSwitchOnAsPresenceTrigger"))
       return undefined;
     const ts = Number(this.store.get(this.key(zone, "manualOnAt")));
     return ts || undefined;
@@ -1464,13 +1482,17 @@ export class AutomaticLights {
       this.store.set(this.outputKey(zone, output, "automaticOn"), causedByScript && newOn
         ? { output: output.id, at: this.now() } satisfies AutomaticOn
         : undefined);
+      if (!newOn && this.outputs(zone).every(item => !isStateOn(getEntityStateValue(item.id)))) {
+        this.clearManualDuration(zone);
+      }
+      if (!causedByScript && newOn && this.getZoneSettingValue(zone, "onlyOff") &&
+          this.manualSeconds(zone) !== undefined) this.recordManualOn(zone);
       if (!causedByScript && !this.getZoneSettingValue(zone, "onlyOff") &&
           this.getOutputMode(output) === "auto") {
         if (newOn) {
           this.store.set(this.key(zone, "disabledUntil"), 0);
           this.store.set(this.key(zone, "manualOffUntilDoorOpened"), false);
-          this.store.set(this.key(zone, "manualOnAt"),
-            this.getZoneSettingValue(zone, "treatManualSwitchOnAsPresenceTrigger") ? this.now() : 0);
+          this.recordManualOn(zone);
         } else {
           const disableMs = this.getTemporaryDisableMs(zone);
           if (disableMs) this.store.set(this.key(zone, "disabledUntil"), this.now() + disableMs);
@@ -1505,6 +1527,7 @@ export class AutomaticLights {
     } satisfies OutputChange);
     this.store.set(this.key(zone, "pending"), undefined);
     this.store.set(this.key(zone, "blockedManualOff"), undefined);
+    if (!newOn) this.clearManualDuration(zone);
     if (causedByScript) {
       if (!newOn) this.store.set(this.key(zone, "sunOverrideOutput"), undefined);
       const lastCommand = this.store.get(this.key(zone, "lastCommand")) as LastLightCommand | undefined;
@@ -1562,7 +1585,8 @@ export class AutomaticLights {
       return true;
     }
 
-    this.store.set(this.key(zone, "manualOnAt"), newOn ? this.now() : 0);
+    if (newOn) this.recordManualOn(zone);
+    else this.store.set(this.key(zone, "manualOnAt"), 0);
 
     const zlog = this.zoneLogger(zone);
     if (!newOn) {
@@ -1789,7 +1813,8 @@ export class AutomaticLights {
     const referencedLastPresence = references.reduce<number | undefined>((last, source) =>
       this.maxTimestamp(last, source.presence?.lastPresenceAt ?? undefined), undefined);
     const configuredDuration = this.getZoneDuration(zone);
-    const duration = configuredDuration ?? 0;
+    const manualDuration = this.store.get(this.key(zone, "manualDuration"));
+    const duration = typeof manualDuration === "number" ? manualDuration : configuredDuration ?? 0;
     const activeDoors = configuredDuration === 0 && !this.isManualDuration(zone, configuredDuration)
       ? this.zoneEntities(zone, "doorOpeningSensors").filter((door) =>
         getEntityStateValue(door.id) === (door.inversed ? "off" : "on") &&

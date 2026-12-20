@@ -328,6 +328,8 @@ function settingsInputs(settings) {
   const node = box('fields settings-fields')
   const duration = setField(node, t('Czas podtrzymania (s)'), settings, 'duration', {type:'number', min:0, step:'any'})
   describeField(duration,settingHelp.duration)
+  setField(node,t('Po ręcznym włączeniu w dzień (s)'),settings,'manualDaySeconds',{type:'number',min:0,step:'any'})
+  setField(node,t('Po ręcznym włączeniu w nocy (s)'),settings,'manualNightSeconds',{type:'number',min:0,step:'any'})
   for (const [key,name] of Object.entries(knownSettings)) {
     const [wrap,input] = selectField(t(name), settings[key] === undefined ? '' : String(settings[key]),
       [['',t('Domyślnie')],['true',t('Tak')],['false',t('Nie')]])

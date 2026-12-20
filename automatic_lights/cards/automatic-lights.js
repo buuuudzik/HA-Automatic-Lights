@@ -443,7 +443,7 @@ class AutomaticLights extends LitElement {
       return;
     }
     if (this.pendingZoneToggles.has(zone.id)) return;
-    if (typeof (local ? this.hass?.callApi : this.hass?.callService) !== "function") {
+    if (typeof (local ? this.hass?.callWS : this.hass?.callService) !== "function") {
       this.zoneToggleFeedback.set(zone.id, {
         error: "Brak możliwości wywołania usługi Home Assistant.",
       });
@@ -455,8 +455,8 @@ class AutomaticLights extends LitElement {
     this.zoneToggleFeedback.delete(zone.id);
     this.requestUpdate();
     try {
-      if (local) await this.hass.callApi("POST", `events/${COMMAND_EVENT}`, {
-        script_name:"automatic-lights",payload:{zone_control:{zone:zone.id,disabled:!enable}},
+      if (local) await this.hass.callWS({
+        type:"automatic_lights/set_zone",zone:zone.id,disabled:!enable,
       });
       else {
         const on = !enable !== Boolean(zone.controls?.disabledInversed ?? disabled?.inversed);
@@ -833,8 +833,8 @@ class AutomaticLights extends LitElement {
         if (controls.durationEntity) {
           const domain = controls.durationEntity.split(".")[0];
           await this.hass.callService(domain,"set_value",{entity_id:controls.durationEntity,value});
-        } else await this.hass.callApi("POST", `events/${COMMAND_EVENT}`, {
-          script_name:"automatic-lights",payload:{zone_control:{zone:zone.id,duration:value}},
+        } else await this.hass.callWS({
+          type:"automatic_lights/set_zone",zone:zone.id,duration:value,
         });
         this.zoneToggleFeedback.delete(zone.id);
       } catch (error) {
@@ -868,6 +868,8 @@ class AutomaticLights extends LitElement {
         <div class="entity-actions">${output.readings.map(reading=>this.entityControl(reading.id,
           reading.name || reading.id,"lightbulb-outline"))}</div>
         <span class="badge">${this.icon("robot-outline")}Automatyka strefy: ${zone.automationEnabled === true ? "aktywna" : zone.automationEnabled === false ? "nieaktywna" : "nieznana"}</span>
+        ${this.zoneToggleControl(zone)}
+        ${this.durationControl(zone)}
       ` : html`
       ${output.on + output.off === 0 ? html`<p class="warning light-warning" role="status">${output.readings.length
         ? "Żadna z przypisanych lamp nie jest dostępna do sterowania."

@@ -1,4 +1,6 @@
 export const messages = {
+  "Po ręcznym włączeniu w dzień (s)": ["Manual daytime hold (s)", "Manuelle Einschaltdauer tagsüber (s)", "Duración manual diurna (s)", "Durée manuelle de jour (s)", "Durata manuale diurna (s)", "Duração manual diurna (s)"],
+  "Po ręcznym włączeniu w nocy (s)": ["Manual nighttime hold (s)", "Manuelle Einschaltdauer nachts (s)", "Duración manual nocturna (s)", "Durée manuelle de nuit (s)", "Durata manuale notturna (s)", "Duração manual noturna (s)"],
   "Pasek przewijania": ["Scrollbar", "Bildlaufleiste", "Barra de desplazamiento"],
   "Na ekranie dotykowym pokaż pasek, gdy lista się nie mieści.": ["Show a scrollbar on touchscreens when the list overflows.", "Auf Touchscreens bei Überlauf eine Bildlaufleiste anzeigen.", "Muestra una barra en pantallas táctiles si la lista no cabe."],
   "Nazwy wyjść": ["Output names", "Namen der Ausgänge", "Nombres de las salidas"],

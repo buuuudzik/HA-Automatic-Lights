@@ -347,8 +347,8 @@ class AutomaticLightZone extends LitElement {
   }
 
   async sendZoneControl(zone, change) {
-    await this.perform(() => this.hass.callApi("POST", "events/node-red-scripts_command", {
-      script_name:"automatic-lights", payload:{zone_control:{zone:zone.id,...change}},
+    await this.perform(() => this.hass.callWS({
+      type:"automatic_lights/set_zone", zone:zone.id, ...change,
     }));
   }
 

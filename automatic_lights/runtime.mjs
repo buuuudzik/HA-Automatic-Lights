@@ -467,6 +467,17 @@ export async function createRuntime(path, ha, {tickMs = 1000, now = Date.now} = 
       entityCreation = result.catch(() => {})
       return result
     },
+    async setWidgetControl({zone, revision, disabled, duration, admin}) {
+      const current = data.config.zones.find(item => item.id === zone)
+      const role = disabled !== undefined ? 'disabled' : 'duration'
+      // Helpers must be changed through the user's own HA service call.
+      if (!connected || !current || revision !== data.revision ||
+          (data.config.widgetsAdminOnly && admin !== true) ||
+          current.entitiesConfig.some(item => item.name === role)) {
+        throw new Error('Zone control unavailable')
+      }
+      await this.setZoneControl({zone, revision, disabled, duration})
+    },
     async setZoneControl({zone:id, disabled, duration, revision}) {
       const zone = id == null ? data.config : data.config.zones.find(item => item.id === id)
       if (!zone) throw new Error('Nie znaleziono strefy')
